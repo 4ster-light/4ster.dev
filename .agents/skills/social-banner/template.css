@@ -1,0 +1,366 @@
+/* Social banner template.
+ *
+ * One stylesheet, four canvases. Every size is expressed relative to `--h`
+ * (1% of the canvas height, exposed as `--u`) or to `--w`, so the same rules
+ * serve a 1584x396 LinkedIn cover and a 1200x630 Open Graph card.
+ *
+ * `data-target` only switches the safe-zone/margin knobs. Text content and the
+ * accent colour come from banner.config.json through CSS custom properties.
+ *
+ * Elements marked with `data-svg` are sampled by lib/capture.mjs and re-emitted
+ * as vector primitives, so the SVG export matches the PNG pixel-for-pixel.
+ */
+
+/* @font-face rules are injected here from lib/fonts.mjs so the HTML page and
+ * the SVG exports always embed the same files with the same unicode ranges.
+ * The marker below is replaced at build time; keep it as a comment so the
+ * stylesheet still parses on its own. */
+/* {{FONT_FACES}} */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+
+:root {
+	--u: calc(var(--h) / 100);
+	--radius: calc(var(--u) * 3.2);
+}
+
+body {
+	width: var(--w);
+	height: var(--h);
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--text);
+	font-family: "Banner Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: geometricPrecision;
+}
+
+.canvas {
+	position: relative;
+	width: var(--w);
+	height: var(--h);
+	overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- ambience */
+
+.bg-grid {
+	position: absolute;
+	inset: 0;
+	background-image:
+		linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+	background-size: var(--grid-size) var(--grid-size);
+	-webkit-mask-image: radial-gradient(
+		ellipse 108% 132% at 50% 42%,
+		#000 24%,
+		transparent 78%
+	);
+	mask-image: radial-gradient(
+		ellipse 108% 132% at 50% 42%,
+		#000 24%,
+		transparent 78%
+	);
+}
+
+.bg-glow {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(
+		ellipse var(--glow-rx) var(--glow-ry) at calc(var(--glow-x) * 100%)
+			calc(var(--glow-y) * 100%),
+		var(--accent-glow) 0%,
+		transparent 68%
+	);
+}
+
+.bg-accent {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: calc(var(--u) * 0.55);
+	background: linear-gradient(
+		90deg,
+		transparent 0%,
+		var(--accent) 16%,
+		var(--accent) 64%,
+		transparent 92%
+	);
+	opacity: var(--top-accent-opacity, 0);
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.layout {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: calc(var(--w) * 0.035);
+	padding: calc(var(--u) * var(--pad-top, 7)) var(--edge)
+		calc(var(--u) * var(--pad-bottom, 9)) calc(var(--safe) + var(--gutter));
+}
+
+/* ---------------------------------------------------------------- identity */
+
+.identity {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	transform: translateY(calc(var(--u) * var(--shift-u, 0)));
+}
+
+.eyebrow {
+	margin: 0 0 calc(var(--u) * 2.2);
+	font-size: calc(var(--u) * 3.4);
+	font-weight: 600;
+	letter-spacing: 0.32em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	color: var(--accent);
+	white-space: nowrap;
+}
+
+.name-row {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--u) * 2.3);
+}
+
+.name {
+	font-family: "Banner Sans", Inter, "DejaVu Sans", sans-serif;
+	font-weight: 700;
+	font-size: calc(var(--u) * var(--name-scale));
+	line-height: 1;
+	letter-spacing: -0.02em;
+	color: var(--accent);
+	white-space: nowrap;
+}
+
+.sparkle {
+	flex: none;
+	width: calc(var(--u) * 8);
+	height: calc(var(--u) * 8);
+	color: var(--accent-bright);
+	opacity: 0.92;
+}
+
+.sparkle path {
+	fill: currentColor;
+}
+
+.fullname {
+	margin: calc(var(--u) * 1.5) 0 0;
+	font-size: calc(var(--u) * 4.4);
+	line-height: 1.3;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.rule {
+	width: calc(100% - var(--u) * 5);
+	height: 1px;
+	margin: calc(var(--u) * 3) 0 calc(var(--u) * 2.6);
+	background: linear-gradient(
+		90deg,
+		var(--line) 0%,
+		var(--accent-soft) 38%,
+		transparent 100%
+	);
+}
+
+.stack {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--u) * 0.9);
+}
+
+.stack li {
+	font-size: calc(var(--u) * 3.9);
+	line-height: 1.35;
+	color: var(--dim);
+	white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- terminal */
+
+.terminal {
+	margin: 0;
+	width: calc(var(--h) * var(--terminal-ratio));
+	transform: translateY(calc(var(--u) * var(--shift-u, 0)));
+	border-radius: var(--radius);
+	background: var(--panel);
+	border: 1px solid var(--accent-line);
+	box-shadow:
+		0 calc(var(--u) * 2.2) calc(var(--u) * 5.2) rgba(0, 0, 0, 0.5),
+		inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	overflow: hidden;
+}
+
+.terminal-bar {
+	display: flex;
+	border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+	align-items: center;
+	gap: calc(var(--u) * 1.05);
+	padding: calc(var(--u) * 2.1) calc(var(--u) * 3);
+	border-bottom: 1px solid rgba(230, 237, 243, 0.08);
+	background: linear-gradient(
+		180deg,
+		rgba(255, 255, 255, 0.08) 0%,
+		rgba(255, 255, 255, 0.015) 100%
+	);
+}
+
+.dot {
+	flex: none;
+	width: calc(var(--u) * 1.35);
+	height: calc(var(--u) * 1.35);
+	border-radius: 50%;
+}
+
+.dot-red {
+	background: var(--electron-red);
+}
+
+.dot-amber {
+	background: var(--electron-amber);
+}
+
+.dot-green {
+	background: var(--electron-green);
+}
+
+.terminal-title {
+	margin-left: calc(var(--u) * 1.2);
+	font-size: calc(var(--u) * 2.9);
+	line-height: 1.2;
+	color: var(--faint);
+	white-space: nowrap;
+}
+
+.terminal-user {
+	margin-left: auto;
+	font-size: calc(var(--u) * 2.7);
+	line-height: 1.2;
+	color: var(--faint);
+	opacity: 0.72;
+	white-space: nowrap;
+}
+
+.terminal-body {
+	padding: calc(var(--u) * 2.6) calc(var(--u) * 3.2) calc(var(--u) * 3.2);
+	font-size: calc(var(--u) * 3.6);
+	line-height: 1.72;
+}
+
+.tline,
+.out {
+	white-space: pre;
+}
+
+.prompt {
+	margin-right: 0.7em;
+	color: var(--accent);
+}
+
+.cmd {
+	color: var(--text);
+}
+
+.hl {
+	color: var(--accent);
+}
+
+.out {
+	color: var(--muted);
+}
+
+.cursor {
+	display: inline-block;
+	width: 0.56em;
+	height: 1.02em;
+	background: var(--accent);
+	vertical-align: -0.17em;
+	animation: blink 1.2s steps(1, end) infinite;
+}
+
+.capture .cursor {
+	animation: none;
+	opacity: 1;
+}
+
+@keyframes blink {
+	0%,
+	49.99% {
+		opacity: 1;
+	}
+
+	50%,
+	100% {
+		opacity: 0;
+	}
+}
+
+/* ----------------------------------------------------------------- website */
+
+.site {
+	position: absolute;
+	right: var(--edge);
+	bottom: calc(var(--u) * var(--site-bottom, 5.2));
+	margin: 0;
+	font-size: calc(var(--u) * 4.2);
+	line-height: 1;
+	letter-spacing: 0.02em;
+	color: var(--accent);
+	white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- og-card */
+
+[data-target="og-card"] .layout {
+	column-gap: calc(var(--w) * 0.045);
+	padding: calc(var(--u) * 8) var(--edge) calc(var(--u) * 9) var(--edge);
+}
+
+[data-target="og-card"] .eyebrow {
+	font-size: calc(var(--u) * 3.1);
+	letter-spacing: 0.34em;
+	margin-bottom: calc(var(--u) * 2.6);
+}
+
+[data-target="og-card"] .fullname {
+	font-size: calc(var(--u) * 4.6);
+}
+
+[data-target="og-card"] .stack li {
+	font-size: calc(var(--u) * 3.7);
+}
+
+[data-target="og-card"] {
+	--radius: calc(var(--u) * 3.6);
+}
+
+[data-target="og-card"] .terminal-body {
+	padding: calc(var(--u) * 2.8) calc(var(--u) * 3.4) calc(var(--u) * 3.6);
+}
+
+[data-target="og-card"] .site {
+	font-size: calc(var(--u) * 4);
+	bottom: calc(var(--u) * 5.4);
+}

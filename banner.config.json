@@ -1,0 +1,28 @@
+{
+	"name": "λster",
+	"tagline": "Open Source Developer",
+	"fullName": "David Vivar Bogónez",
+	"accentColor": "#4fd1c5",
+	"website": "4ster.dev",
+	"stack": [
+		"Python · Rust · Scala",
+		"SQL (PostgreSQL, SQLite)",
+		"Docker/Podman · TypeScript"
+	],
+	"showSparkles": true,
+	"terminalTitle": "fish",
+	"terminalUser": "aster@4ster.dev: ~",
+	"terminalLines": [
+		{
+			"command": "whoami",
+			"output": "aster"
+		},
+		{
+			"command": "ls ~/projects",
+			"output": ["[[artscii]]  pgtop  sqlson", "[[sentinel]]  perlin"]
+		}
+	],
+	"output": {
+		"dir": "dist/banners"
+	}
+}

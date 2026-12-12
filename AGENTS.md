@@ -23,6 +23,10 @@
 - Use `pnpm run test:e2e` for the focused Playwright consent/UI suite; install Chromium once with
   `pnpm exec playwright install chromium`.
 - Use `pnpm run test` to run both suites.
+- Use `pnpm run build:banners` to regenerate the LinkedIn/X/Bluesky/Open Graph banners into
+  `dist/banners/` (PNG at 1x and @2x plus standalone SVGs) from `banner.config.json`. It also
+  publishes the OG card to `public/og.png`, which is the site's `og:image`. See
+  `.agents/skills/social-banner/SKILL.md` for the safe zones and the config schema.
 - Apply pending D1 migrations locally before manually testing interactions:
   `pnpm exec wrangler d1 migrations apply DB --local`.
 - Apply migrations to production only with `pnpm exec wrangler d1 migrations apply DB --remote`.
@@ -47,6 +51,10 @@
   `vitest.config.ts` and `playwright.config.ts` hold their respective configuration.
 - `keystatic.config.ts` is the content editor config; post content is stored in
   `src/content/posts/*`.
+- `.agents/skills/social-banner/` is the banner toolchain: `SKILL.md` documents it, `template.html` and
+  `template.css` hold the layout, `lib/` holds the target specs, phone/desktop view specs, font
+  manifest, DOM sampler and SVG serialiser, and `build.mjs` produces the assets described by
+  `banner.config.json`.
 
 ## Content Rules
 

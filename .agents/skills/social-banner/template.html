@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-target="{{TARGET}}" style="{{STYLE_VARS}}">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>{{TITLE}}</title>
+		<!-- {{STYLES}} -->
+	</head>
+	<body>
+		<main class="canvas">
+			<div class="bg-grid"></div>
+			<div class="bg-glow"></div>
+			<div class="bg-accent"></div>
+
+			<div class="layout">
+				<section class="identity">
+					<p class="eyebrow" data-svg="text">{{TAGLINE}}</p>
+					<div class="name-row">
+						{{SPARKLE}}<span class="name" data-svg="text">{{NAME}}</span
+						>{{SPARKLE}}
+					</div>
+					{{FULL_NAME}}
+					<div class="rule" data-svg="box"></div>
+					<ul class="stack">
+						{{STACK}}
+					</ul>
+				</section>
+
+				<figure class="terminal" data-svg="box">
+					<header class="terminal-bar" data-svg="box">
+						<span class="dot dot-red" data-svg="box"></span>
+						<span class="dot dot-amber" data-svg="box"></span>
+						<span class="dot dot-green" data-svg="box"></span>
+						<span class="terminal-title" data-svg="text"
+							>{{TERMINAL_TITLE}}</span
+						>
+						<span class="terminal-user" data-svg="text">{{TERMINAL_USER}}</span>
+					</header>
+					<div class="terminal-body">{{TERMINAL_BODY}}</div>
+				</figure>
+			</div>
+
+			<p class="site" data-svg="text">{{WEBSITE}}</p>
+		</main>
+	</body>
+</html>
