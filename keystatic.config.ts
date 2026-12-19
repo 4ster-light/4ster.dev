@@ -43,8 +43,11 @@ export default config({
 				body: fields.markdoc({
 					label: "Body",
 					options: {
+						// Files live in src/assets so the build can optimize them; the
+						// markdown keeps using the clean /uploads/... URLs, which
+						// src/lib/marked.ts resolves against this directory.
 						image: {
-							directory: "public/uploads",
+							directory: "src/assets/uploads",
 							publicPath: "/uploads"
 						}
 					}

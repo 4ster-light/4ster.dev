@@ -22,7 +22,9 @@ const isolateNonDevCache = {
 export default defineConfig({
 	site: "https://4ster.dev",
 	integrations: [isolateNonDevCache, react(), markdoc(), keystatic()],
-	adapter: cloudflare({ imageService: "passthrough" }),
+	// Post pages are prerendered, so images are optimized with Sharp at build
+	// time and served as pre-compiled static assets at runtime.
+	adapter: cloudflare({ imageService: "compile" }),
 	vite: {
 		plugins: [tailwindcss()],
 		// Keystatic's API entry is discovered after the worker's first dependency

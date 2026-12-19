@@ -39,6 +39,9 @@
 - `src/lib/feed.ts` and `src/lib/sitemap.ts` build the XML feeds and sitemap; `src/lib/ui.ts` holds
   the English and Spanish page strings.
 - `src/lib/projects.ts` fetches featured GitHub repos and README content for the projects pages/API.
+- `src/lib/marked.ts` renders post/README Markdown to HTML; `src/lib/post-images.ts` resolves
+  Markdown `/uploads/...` images against `src/assets/uploads` using Astro's build-time image
+  service (the Cloudflare adapter uses `imageService: "compile"`).
 - `migrations/` contains the tracked D1 schema migrations for post interactions.
 - `src/lib/engagement.ts` handles visitor cookies, consent checks, slug validation, and JSON/error
   responses.
@@ -61,6 +64,8 @@
 - Blog posts use frontmatter with `title`, `description`, `date`, `lang`, optional `translationKey`,
   optional `tags`, and optional `is-preview`.
 - `lang` is only `en` or `es`.
+- Post images live in `src/assets/uploads/` (Keystatic writes them there) and are referenced in
+  Markdown as `/uploads/<post-slug>/<file>`; do not put optimized post images in `public/`.
 - All blog post text and content (`src/content/posts/*`) is licensed under CC BY-NC-SA 4.0; do not
   introduce content under a different license.
 - If a post exists in both languages, both files must share the same `translationKey`.

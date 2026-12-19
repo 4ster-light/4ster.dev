@@ -8,7 +8,8 @@ import TocSidebar from "../../../components/TocSidebar.astro"
 import leftArrowsIcon from "../../../icons/LeftArrows.svg?url"
 import loveIcon from "../../../icons/Love.svg?url"
 import BaseLayout from "../../../layouts/BaseLayout.astro"
-import marked, { preloadHighlightLanguages } from "../../../lib/marked.ts"
+import { renderMarkdown } from "../../../lib/marked.ts"
+import { resolvePostImage } from "../../../lib/post-images.ts"
 import { interactionKey } from "../../../lib/posts.ts"
 import site, {
 	blogPath,
@@ -50,8 +51,9 @@ const translatedPost = post.data.translationKey
 		)
 	: undefined
 
-await preloadHighlightLanguages(post.body || "")
-const parsed = extractHeadings(marked.parse(post.body || "") as string)
+const parsed = extractHeadings(
+	await renderMarkdown(post.body || "", { resolveImage: resolvePostImage })
+)
 const recentPosts = allPosts
 	.filter(
 		(entry) =>

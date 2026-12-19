@@ -28,6 +28,18 @@ Required / supported fields:
 - `tags`: optional tag list
 - `is-preview`: optional boolean for unpublished draft posts
 
+### Post images
+
+Upload post images through Keystatic (or place them under
+`src/assets/uploads/<post-slug>/`) and reference them in Markdown as
+`![alt](/uploads/<post-slug>/<file>)`. At build time `src/lib/marked.ts` resolves
+those paths against `src/assets/uploads` via `src/lib/post-images.ts` and
+Astro's image service (`imageService: "compile"`) emits responsive WebP
+variants with width/height attributes. The first image in a post loads eagerly
+with `fetchpriority="high"`; the rest are lazy-loaded. SVG and GIF files are
+served as original hashed assets. Images outside `/uploads/` (e.g. remote URLs
+in READMEs) are rendered as plain lazy-loaded `<img>` tags.
+
 ### Bilingual workflow
 
 - Use `lang: "en"` for English posts and `lang: "es"` for Spanish posts.
