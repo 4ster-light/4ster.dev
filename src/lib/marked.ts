@@ -1,5 +1,5 @@
 import { Marked, type RendererObject, type Token, type Tokens } from "marked"
-import { gfmHeadingId } from "marked-gfm-heading-id"
+import { gfmHeadingId, resetHeadings } from "marked-gfm-heading-id"
 import {
 	type BundledLanguage,
 	bundledLanguages,
@@ -97,6 +97,11 @@ export type ResolveImage = (
 	priority: boolean
 ) => Promise<string | undefined> | string | undefined
 
+export type RewriteUrl = (
+	href: string,
+	kind: "link" | "image"
+) => string | undefined
+
 export interface RenderMarkdownOptions {
 	/**
 	 * Optional hook to replace the HTML for an image. Receives the first image
@@ -104,6 +109,48 @@ export interface RenderMarkdownOptions {
 	 * a plain lazy-loaded `<img>`.
 	 */
 	resolveImage?: ResolveImage
+	/**
+	 * Optional hook to rewrite link/image destinations before rendering. Used
+	 * for READMEs to resolve repo-relative paths against GitHub. Returning
+	 * `undefined` leaves the URL unchanged.
+	 */
+	rewriteUrl?: RewriteUrl
+}
+
+function rewriteHtmlUrls(html: string, rewriteUrl: RewriteUrl): string {
+	return html.replace(
+		/\b(src|href)\s*=\s*("([^"]*)"|'([^']*)')/gi,
+		(
+			match,
+			attribute: string,
+			_quoted: string,
+			doubleQuoted?: string,
+			singleQuoted?: string
+		) => {
+			const value = doubleQuoted ?? singleQuoted ?? ""
+			if (!value) return match
+			const rewritten = rewriteUrl(
+				value,
+				attribute.toLowerCase() === "src" ? "image" : "link"
+			)
+			if (!rewritten) return match
+			const quote = doubleQuoted !== undefined ? '"' : "'"
+			return `${attribute}=${quote}${rewritten}${quote}`
+		}
+	)
+}
+
+function rewriteTokenUrls(tokens: Token[], rewriteUrl: RewriteUrl): void {
+	walkTokens(tokens, (token) => {
+		if (token.type === "link" || token.type === "image") {
+			const link = token as Tokens.Link | Tokens.Image
+			const rewritten = rewriteUrl(link.href, token.type)
+			if (rewritten) link.href = rewritten
+		} else if (token.type === "html") {
+			const html = token as Tokens.HTML
+			html.text = rewriteHtmlUrls(html.text, rewriteUrl)
+		}
+	})
 }
 
 async function resolveImages(
@@ -181,8 +228,12 @@ export async function renderMarkdown(
 	})
 
 	const tokens = marked.lexer(markdown)
+	if (options.rewriteUrl) rewriteTokenUrls(tokens, options.rewriteUrl)
 	await preloadHighlightLanguages(tokens)
 	await resolveImages(tokens, imageHtml, options.resolveImage)
 
-	return marked.parse(markdown) as string
+	// Parsing from mutated tokens preserves URL rewrites; reset the heading
+	// slugger that `parse()` would normally reset in its preprocess hook.
+	resetHeadings()
+	return marked.parser(tokens)
 }

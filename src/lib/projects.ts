@@ -1,4 +1,4 @@
-import marked, { preloadHighlightLanguages } from "./marked.ts"
+import { renderMarkdown } from "./marked.ts"
 
 export const FEATURED_REPOS = [
 	"artscii",
@@ -67,17 +67,48 @@ async function fetchGitHub(url: string, token: string): Promise<Response> {
 	return response
 }
 
+function isAbsoluteUrl(href: string): boolean {
+	return (
+		href === "" ||
+		href.startsWith("#") ||
+		href.startsWith("//") ||
+		href.startsWith("?") ||
+		/^[a-z][a-z0-9+.-]*:/i.test(href)
+	)
+}
+
+/**
+ * Resolves README-relative URLs against the repository: links point at the
+ * GitHub blob view, images at raw.githubusercontent.com so they render
+ * directly instead of linking to an HTML page.
+ */
+export function resolveReadmeUrl(
+	owner: string,
+	repo: string,
+	href: string,
+	kind: "link" | "image"
+): string | undefined {
+	if (isAbsoluteUrl(href)) return undefined
+	const match = /^([^?#]*)(.*)$/.exec(href)
+	if (!match) return undefined
+	const path = (match[1] ?? "").replace(/^(?:\.\/)+/, "").replace(/^\/+/, "")
+	const suffix = match[2] ?? ""
+	if (!path || path === ".") return undefined
+	const base =
+		kind === "image"
+			? `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/`
+			: `https://github.com/${owner}/${repo}/blob/HEAD/`
+	return `${base}${path}${suffix}`
+}
+
 async function renderReadme(
 	owner: string,
 	repo: string,
 	markdown: string
 ): Promise<string> {
-	const adjustedContent = markdown.replace(
-		/\]\((?!https?:\/\/)([^)]+)\)/g,
-		`](https://github.com/${owner}/${repo}/blob/main/$1)`
-	)
-	await preloadHighlightLanguages(adjustedContent)
-	return marked.parse(adjustedContent) as string
+	return await renderMarkdown(markdown, {
+		rewriteUrl: (href, kind) => resolveReadmeUrl(owner, repo, href, kind)
+	})
 }
 
 function fetchReadme(
