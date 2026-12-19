@@ -3,11 +3,11 @@ import { renderMarkdown } from "./marked.ts"
 export const FEATURED_REPOS = [
 	"artscii",
 	"sentinel",
+	"sqlson",
+	"pgtop",
 	"http",
-	"perlin",
-	"go-pane",
-	"pmatrix",
-	"bfcompiler"
+	"bfcompiler",
+	"perlin"
 ] as const
 
 export interface Repository {
