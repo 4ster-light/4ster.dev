@@ -107,9 +107,11 @@
   `.cloudflare/state/` or production. The Playwright suite mocks interaction API responses, so it is
   hermetic and does not write likes/comments. Its web server uses `--ignore-lock` because Astro can
   auto-background dev under agent environments.
-- The `dev` branch is connected to a Worker Preview with `auto_build` disabled; pushes to `dev`
-  do not deploy. Trigger previews manually in the Cloudflare dashboard or with
-  `cf builds previews create-build dev --worker <worker-tag> --branch dev`. Preview runs use the
+- The `dev` branch is connected to a Worker Preview (`c7bf9c82bf6944e3b48b27e0d0e37336`) with
+  `auto_build: false`; pushes to `dev` do not deploy. Trigger previews manually in the Cloudflare
+  dashboard (Workers & Pages → `aster` → Previews → `dev` → Build) or with
+  `cf builds previews create-build c7bf9c82bf6944e3b48b27e0d0e37336 --worker abb9fd5df8d3425885f38b796365b50b --branch dev`
+  (preview URL: `https://dev-aster.davidvivarbogonez.workers.dev`). Preview runs use the
   `isPreview` branch of `cloudflare.config.ts` with the isolated `aster-interactions-dev` D1
   database (`51d49a6f-8410-4fdf-b490-9e58e76a35c6`) and `aster-session-dev` KV namespace; apply D1
   migrations to that database with `cf d1 migrations apply 51d49a6f-8410-4fdf-b490-9e58e76a35c6`.

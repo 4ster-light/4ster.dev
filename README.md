@@ -153,14 +153,19 @@ Always use `--local` for development data. Do not export or import this database
 
 ### Dev previews
 
-The `dev` branch is wired to a Cloudflare Worker Preview with automatic builds disabled, so pushes
-to `dev` do not consume build minutes or deploy until you trigger one manually from the Cloudflare
-dashboard (Workers & Pages → `aster` → Previews → `dev` → Build), or from the CLI:
+The `dev` branch is wired to a Cloudflare Worker Preview with `auto_build: false`, so pushes to
+`dev` do not consume build minutes or deploy until you trigger a build manually from the Cloudflare
+dashboard (Workers & Pages → `aster` → Previews → `dev` → Build). Preview URL:
+`https://dev-aster.davidvivarbogonez.workers.dev`.
+
+CLI equivalents:
 
 ```sh
-# Worker tag is the id shown by `pnpm exec cf workers get aster`
-pnpm exec cf builds previews create-build dev --worker <worker-tag> --branch dev
-pnpm exec cf builds previews list-builds dev --worker <worker-tag>
+pnpm exec cf builds previews list --worker abb9fd5df8d3425885f38b796365b50b
+pnpm exec cf builds previews create-build c7bf9c82bf6944e3b48b27e0d0e37336 \
+  --worker abb9fd5df8d3425885f38b796365b50b --branch dev
+pnpm exec cf builds previews list-builds c7bf9c82bf6944e3b48b27e0d0e37336 \
+  --worker abb9fd5df8d3425885f38b796365b50b
 ```
 
 Previews use isolated dev resources from the `isPreview` branch of `cloudflare.config.ts`
