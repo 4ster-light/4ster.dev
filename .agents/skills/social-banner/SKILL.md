@@ -1,4 +1,5 @@
 ---
+
 name: social-banner
 description: Regenerate 4ster.dev's social banners (LinkedIn, X/Twitter, Bluesky and the Open Graph card) from banner.config.json. Use when asked to change the banner name, tagline, accent colour, stack list, terminal snippet or profile artwork, or when the banner PNG/SVG assets need rebuilding.
 ---
@@ -16,20 +17,20 @@ Pi exposes it as `/skill:social-banner`.
 
 Paths are relative to this skill directory unless noted.
 
-| Path | Purpose |
-| --- | --- |
-| `../../../banner.config.json` | **Source of truth**: name, tagline, accent colour, stack, terminal session. |
-| `template.html` | Page structure. `{{TOKENS}}` are replaced by `lib/template.mjs`. |
-| `template.css` | All layout and styling. Sizes derive from `--h`/`--w`; only `data-target` knobs differ per network. |
-| `lib/targets.mjs` | Canvas sizes, safe-zone variables, grid/glow decor values, accent tints. |
-| `lib/fonts.mjs` | `@font-face` manifest (files under `../../../public/fonts`) shared by the HTML page and the SVG export. |
-| `lib/config.mjs` | Loads and validates the config. |
-| `lib/template.mjs` | Injects config values into the template. |
-| `lib/views.mjs` | Phone/desktop mock-ups and the crop/avatar safe-zone checks. |
-| `lib/capture.mjs` | Samples the rendered DOM into vector primitives. |
-| `lib/svg.mjs` | Serialises the sample to a standalone SVG (decor layers are drawn from the same numbers as the CSS). |
-| `build.mjs` | Orchestrates the render: PNG (1x + @2x), SVG, and a debug HTML copy per target. Also exported through `../../../scripts/build-banners.mjs`. |
-| `../../../dist/banners/` | **Output** (git-ignored). |
+| Path                          | Purpose                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `../../../banner.config.json` | **Source of truth**: name, tagline, accent colour, stack, terminal session.                                                                 |
+| `template.html`               | Page structure. `{{TOKENS}}` are replaced by `lib/template.mjs`.                                                                            |
+| `template.css`                | All layout and styling. Sizes derive from `--h`/`--w`; only `data-target` knobs differ per network.                                         |
+| `lib/targets.mjs`             | Canvas sizes, safe-zone variables, grid/glow decor values, accent tints.                                                                    |
+| `lib/fonts.mjs`               | `@font-face` manifest (files under `../../../public/fonts`) shared by the HTML page and the SVG export.                                     |
+| `lib/config.mjs`              | Loads and validates the config.                                                                                                             |
+| `lib/template.mjs`            | Injects config values into the template.                                                                                                    |
+| `lib/views.mjs`               | Phone/desktop mock-ups and the crop/avatar safe-zone checks.                                                                                |
+| `lib/capture.mjs`             | Samples the rendered DOM into vector primitives.                                                                                            |
+| `lib/svg.mjs`                 | Serialises the sample to a standalone SVG (decor layers are drawn from the same numbers as the CSS).                                        |
+| `build.mjs`                   | Orchestrates the render: PNG (1x + @2x), SVG, and a debug HTML copy per target. Also exported through `../../../scripts/build-banners.mjs`. |
+| `../../../dist/banners/`      | **Output** (git-ignored).                                                                                                                   |
 
 ## Rebuild all assets
 
@@ -65,16 +66,16 @@ pnpm run build:banners -- --out /tmp/banners        # different output directory
 
 ## Targets and safe zones
 
-| id | Canvas | Ratio | Avatar safe zone | Notes |
-| --- | --- | --- | --- | --- |
-| `linkedin` | 1584 × 396 | 4:1 | left 26 % | The round profile photo overlaps the bottom-left. Text starts at 30 % (26 % safe zone + 4 % gutter); the terminal keeps a 9 % margin from the right edge. |
-| `twitter` | 1500 × 500 | 3:1 | left 19 % + 5 % | Avatar only covers the bottom-left corner, so content starts at 24 % and the terminal stops 10.5 % before the right edge. The 3:1 image is shown whole on phones; desktop web shows it at 600 × 200 with a 141 px avatar over the bottom-left, which the build simulates. |
-| `bluesky` | 1500 × 500 | 3:1 | left 22.5 % + 5.5 % | Upload the `@2x` file (3000 × 1000). Phones crop ~7 % off each side (`object-fit: cover`), which pushes the avatar inward: content starts at 28 %, the terminal keeps 13 %, and the site wordmark is raised (`--site-bottom: 15`) because desktop web also crops 12.5 % off the top and bottom. |
-| `og-card` | 1200 × 630 | 1.91:1 | none | Link preview for 4ster.dev. No avatar padding, wider margins (8 %), larger type and terminal, centred two-column composition. Published to `public/og.png`. |
+| id         | Canvas     | Ratio  | Avatar safe zone    | Notes                                                                                                                                                                                                                                                                                           |
+| ---------- | ---------- | ------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linkedin` | 1584 × 396 | 4:1    | left 26 %           | The round profile photo overlaps the bottom-left. Text starts at 30 % (26 % safe zone + 4 % gutter); the terminal keeps a 9 % margin from the right edge.                                                                                                                                       |
+| `twitter`  | 1500 × 500 | 3:1    | left 19 % + 5 %     | Avatar only covers the bottom-left corner, so content starts at 24 % and the terminal stops 10.5 % before the right edge. The 3:1 image is shown whole on phones; desktop web shows it at 600 × 200 with a 141 px avatar over the bottom-left, which the build simulates.                       |
+| `bluesky`  | 1500 × 500 | 3:1    | left 22.5 % + 5.5 % | Upload the `@2x` file (3000 × 1000). Phones crop ~7 % off each side (`object-fit: cover`), which pushes the avatar inward: content starts at 28 %, the terminal keeps 13 %, and the site wordmark is raised (`--site-bottom: 15`) because desktop web also crops 12.5 % off the top and bottom. |
+| `og-card`  | 1200 × 630 | 1.91:1 | none                | Link preview for 4ster.dev. No avatar padding, wider margins (8 %), larger type and terminal, centred two-column composition. Published to `public/og.png`.                                                                                                                                     |
 
 Rules of thumb:
 
-- The avatar safe zone only needs to cover the *lower* left corner, but keep the
+- The avatar safe zone only needs to cover the _lower_ left corner, but keep the
   whole text column out of it: it is measured on the uncropped canvas, and the
   build converts it through each phone's crop before checking.
 - `--safe` + `--gutter` is where the text starts; `--edge` is the terminal's
@@ -96,19 +97,19 @@ Rules of thumb:
 
 `banner.config.json`:
 
-| Key | Meaning |
-| --- | --- |
-| `name` | Wordmark, flanked by the sparkle icons (e.g. `λster`). |
-| `tagline` | Tracked uppercase eyebrow above the name (e.g. `Open Source Developer`). |
-| `fullName` | Secondary line under the name; omit for none. |
-| `accentColor` | Hex colour. Bright/deep variants, glow and borders are derived from it. |
-| `website` | Bottom-right wordmark; omit for none. |
-| `stack` | Array of lines under the rule. Keep each line short (fits the identity column). |
-| `showSparkles` | `false` removes the two sparkle icons. |
-| `terminalTitle` | Left label in the terminal header bar. |
-| `terminalUser` | Right label in the terminal header bar. |
+| Key             | Meaning                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | Wordmark, flanked by the sparkle icons (e.g. `λster`).                                                                                             |
+| `tagline`       | Tracked uppercase eyebrow above the name (e.g. `Open Source Developer`).                                                                           |
+| `fullName`      | Secondary line under the name; omit for none.                                                                                                      |
+| `accentColor`   | Hex colour. Bright/deep variants, glow and borders are derived from it.                                                                            |
+| `website`       | Bottom-right wordmark; omit for none.                                                                                                              |
+| `stack`         | Array of lines under the rule. Keep each line short (fits the identity column).                                                                    |
+| `showSparkles`  | `false` removes the two sparkle icons.                                                                                                             |
+| `terminalTitle` | Left label in the terminal header bar.                                                                                                             |
+| `terminalUser`  | Right label in the terminal header bar.                                                                                                            |
 | `terminalLines` | Array of `{ "command": "...", "output": "..." \| ["..."] }` (or plain strings for commands only). A blinking cursor row is appended automatically. |
-| `output.dir` | Output directory, default `dist/banners`. |
+| `output.dir`    | Output directory, default `dist/banners`.                                                                                                          |
 
 Inside `command`/`output` strings, wrap text in `[[double brackets]]` to render
 it in the accent colour. Spaces are preserved (`white-space: pre`), so align

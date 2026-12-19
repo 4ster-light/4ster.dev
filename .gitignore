@@ -19,11 +19,18 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.test
+!.env.development
 
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Astro / Deno Deploy build artifacts
+# Astro
 .astro/
-_fresh/
+
+worker-configuration.d.ts
+
+# Cloudflare files
+.wrangler
+.dev.vars*
+.cloudflare/

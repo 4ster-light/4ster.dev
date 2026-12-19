@@ -5,5 +5,11 @@
 		"jsxImportSource": "react",
 		"allowImportingTsExtensions": true,
 		"noEmit": true
-	}
+	},
+	"include": [
+		".astro/types.d.ts",
+		".cloudflare/types/index.d.ts",
+		"cloudflare.config.ts",
+		"**/*"
+	]
 }

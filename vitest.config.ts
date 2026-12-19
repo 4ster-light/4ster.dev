@@ -6,10 +6,21 @@ const migrations = await readD1Migrations(
 	path.join(import.meta.dirname, "migrations")
 )
 
+// The unit tests don't use the Worker secrets, but the plugin warns when
+// bindings declared in cloudflare.config.ts have no local values.
+for (const key of [
+	"GH_API",
+	"KEYSTATIC_GITHUB_CLIENT_ID",
+	"KEYSTATIC_GITHUB_CLIENT_SECRET",
+	"KEYSTATIC_SECRET"
+]) {
+	process.env[key] ??= "test"
+}
+
 export default defineConfig({
 	plugins: [
 		cloudflareTest({
-			wrangler: { configPath: "./wrangler.jsonc" },
+			config: true,
 			miniflare: {
 				bindings: { TEST_MIGRATIONS: migrations }
 			}

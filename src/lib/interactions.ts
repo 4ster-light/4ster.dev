@@ -17,8 +17,7 @@ export interface CommentInput {
 }
 
 export type CommentValidation =
-	| { ok: true; author: string; body: string }
-	| { ok: false; error: string }
+	{ ok: true; author: string; body: string } | { ok: false; error: string }
 
 export const COMMENT_LIMIT = 100
 const COMMENT_COOLDOWN = "-30 seconds"

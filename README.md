@@ -11,7 +11,7 @@
 
 </div>
 
-<br />
+<br>
 
 ## Blog content conventions
 
@@ -82,17 +82,26 @@ tags: ["personal"]
 | `pnpm run dev`       | Start development server                         |
 | `pnpm run build`     | Sync content, build, and regenerate worker types |
 | `pnpm run preview`   | Build and preview the production build locally   |
+| `pnpm run deploy`    | Build and deploy to Cloudflare with `cf deploy`  |
 | `pnpm run fmt`       | Format files with Biome                          |
 | `pnpm run lint`      | Lint and apply safe fixes with Biome             |
 | `pnpm run check`     | Sync, type check, and validate post pairing      |
 | `pnpm run sync`      | Regenerate Astro content types                   |
-| `pnpm run types`     | Regenerate worker types (run after a build)      |
+| `pnpm run types`     | Regenerate `.cloudflare/types/index.d.ts`        |
 | `pnpm run test`      | Run the Vitest and Playwright suites             |
 | `pnpm run test:unit` | Run Workers/D1 tests with Vitest                 |
 | `pnpm run test:e2e`  | Run focused browser tests with Playwright        |
 
 Formatting and linting use [Biome](https://biomejs.dev/) (`biome.json`);
 package management uses pnpm.
+
+### Local secrets
+
+`cloudflare.config.ts` declares the Worker's secrets (`GH_API` and the Keystatic GitHub OAuth
+variables). `.env.development` is the committed empty template loaded by Vite during `pnpm run dev`;
+put real local values in the git-ignored `.env.development.local` (or export them in your shell).
+Without values locally, Keystatic login redirects to `/keystatic/setup`. On Cloudflare, manage the
+deployed values with `cf workers secrets`.
 
 ## Testing
 
@@ -129,14 +138,14 @@ controls as the feature evolves.
 
 ### Local database
 
-Local development uses an isolated SQLite database under `.wrangler/state/`. The entire
-`.wrangler/` directory is git-ignored, so local likes, comments, and other test data are never
+Local development uses an isolated SQLite database under `.cloudflare/state/`. The entire
+`.cloudflare/` directory is git-ignored, so local likes, comments, and other test data are never
 committed or deployed. Only the schema files in `migrations/` are tracked.
 
 Apply pending migrations to the local database before starting Astro:
 
 ```sh
-pnpm exec wrangler d1 migrations apply DB --local
+pnpm exec cf d1 migrations apply 3f4e41db-e71d-4ba7-b8c6-af7a5d221f06 --local
 pnpm run dev
 ```
 
@@ -144,24 +153,26 @@ Always use `--local` for development data. Do not export or import this database
 
 ### Production database
 
-The production binding is named `DB` and its database ID is configured in `wrangler.jsonc`. For the
-initial setup on a new Cloudflare account, create an empty database, copy the returned ID into that
-file, and apply only the tracked schema migrations:
+The production binding is named `DB` and its database ID is configured in `cloudflare.config.ts`.
+For the initial setup on a new Cloudflare account, create an empty database, copy the returned ID
+into that file, and apply only the tracked schema migrations:
 
 ```sh
-pnpm exec wrangler d1 create aster-interactions
-pnpm exec wrangler d1 migrations apply DB --remote
+pnpm exec cf d1 create aster-interactions
+pnpm exec cf d1 migrations apply 3f4e41db-e71d-4ba7-b8c6-af7a5d221f06
 ```
 
-`--remote` targets Cloudflare, never the local test database. For later schema changes, add a new
-SQL file in `migrations/` and run the last command again; Wrangler applies only pending migrations.
-Do not edit migrations that have already been applied to production.
+`cf d1 migrations apply` targets Cloudflare unless you pass `--local`; using the database ID keeps
+the production target unambiguous. Migration files are read from `migrations/` (`--dir` defaults to
+`./migrations`). For later schema changes, add a new SQL file in `migrations/` and run the last
+command again. Do not edit migrations that have already been applied to production.
 
-After a production build, deploy with the adapter-generated configuration:
+`cf deploy` builds and deploys the Worker using `cloudflare.config.ts`:
 
 ```sh
-pnpm run build
-pnpm exec wrangler deploy --config dist/server/wrangler.json
+pnpm exec cf deploy
+# or validate the build and upload without deploying:
+pnpm exec cf deploy --dry-run
 ```
 
 ## Social preview image
@@ -180,7 +191,7 @@ firefox --headless --window-size=1200,630 \
 ## Tech Stack
 
 - **Frontend**: Daisyui 5 + Tailwind CSS 4 + Astro
-- **Deployment**: Cloudflare Workers
+- **Deployment**: Cloudflare Workers (via `cf deploy`)
 
 CI/CD handles automatic deployments on push to main.
 

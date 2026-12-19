@@ -30,9 +30,15 @@ export default defineConfig({
 		// Keystatic's API entry is discovered after the worker's first dependency
 		// optimization pass, which triggers a reload and leaves the running
 		// workerd instance importing a deleted chunk. Pre-bundling it up front
-		// avoids that cold-start crash. See withastro/astro#18464.
+		// avoids that cold-start crash. See withastro/astro#18464. Its CJS
+		// transitive dependencies also need pre-bundling so workerd dev doesn't
+		// evaluate them as raw ESM (`exports is not defined`).
 		optimizeDeps: {
-			include: ["@keystatic/astro/internal/keystatic-api.js"]
+			include: [
+				"@keystatic/astro/internal/keystatic-api.js",
+				"@keystatic/core > cookie",
+				"@keystatic/core > superstruct"
+			]
 		},
 		build: { chunkSizeWarningLimit: 3000 } // Silence Keystatic bundle size warning
 	}
