@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test"
 
+test.beforeEach(async ({ page }) => {
+	await page.route("**/api/posts/**/comments", (route) =>
+		route.fulfill({ json: { comments: [] } })
+	)
+	await page.route("**/api/likes/**", (route) =>
+		route.fulfill({ json: { likes: 0, liked: false } })
+	)
+})
+
 test("the legacy /blog URL lands on the English listing", async ({ page }) => {
 	await page.goto("/blog/")
 
