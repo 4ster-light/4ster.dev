@@ -151,6 +151,24 @@ pnpm run dev
 
 Always use `--local` for development data. Do not export or import this database into production.
 
+### Dev previews
+
+The `dev` branch is wired to a Cloudflare Worker Preview with automatic builds disabled, so pushes
+to `dev` do not consume build minutes or deploy until you trigger one manually from the Cloudflare
+dashboard (Workers & Pages → `aster` → Previews → `dev` → Build), or from the CLI:
+
+```sh
+# Worker tag is the id shown by `pnpm exec cf workers get aster`
+pnpm exec cf builds previews create-build dev --worker <worker-tag> --branch dev
+pnpm exec cf builds previews list-builds dev --worker <worker-tag>
+```
+
+Previews use isolated dev resources from the `isPreview` branch of `cloudflare.config.ts`
+(`aster-interactions-dev` D1, `aster-session-dev` KV), not production data. Apply migrations to the
+dev database with `pnpm exec cf d1 migrations apply 51d49a6f-8410-4fdf-b490-9e58e76a35c6`.
+Preview secrets are not inherited from production; configure Preview Base secrets in Cloudflare if
+Keystatic login or the authenticated GitHub projects API is needed on a Preview.
+
 ### Production database
 
 The production binding is named `DB` and its database ID is configured in `cloudflare.config.ts`.

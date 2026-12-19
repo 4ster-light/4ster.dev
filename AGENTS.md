@@ -107,6 +107,13 @@
   `.cloudflare/state/` or production. The Playwright suite mocks interaction API responses, so it is
   hermetic and does not write likes/comments. Its web server uses `--ignore-lock` because Astro can
   auto-background dev under agent environments.
+- The `dev` branch is connected to a Worker Preview with `auto_build` disabled; pushes to `dev`
+  do not deploy. Trigger previews manually in the Cloudflare dashboard or with
+  `cf builds previews create-build dev --worker <worker-tag> --branch dev`. Preview runs use the
+  `isPreview` branch of `cloudflare.config.ts` with the isolated `aster-interactions-dev` D1
+  database (`51d49a6f-8410-4fdf-b490-9e58e76a35c6`) and `aster-session-dev` KV namespace; apply D1
+  migrations to that database with `cf d1 migrations apply 51d49a6f-8410-4fdf-b490-9e58e76a35c6`.
+  Production (`main`) still uses the production D1/KV and auto-deploys on push.
 - The projects pages are prerendered. They read `GH_API` at build time through `import.meta.env`
   (Astro inlines it into the server bundle), while the runtime `/api/projects.json` route reads it
   from `cloudflare:workers` `env`. Cloudflare configures build and runtime secrets separately, so if the build
