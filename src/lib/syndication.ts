@@ -1,5 +1,23 @@
 import type { Lang } from "./site.ts"
-import { escapeXml } from "./xml.ts"
+
+/** Escapes the five XML entities that can appear in text content or attributes. */
+const escapeXml = (value: string): string =>
+	value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&apos;")
+
+/** XML payloads (feeds and sitemaps) share one response shape. */
+export function xmlResponse(body: string): Response {
+	return new Response(body, {
+		headers: {
+			"Content-Type": "application/xml; charset=utf-8",
+			"Cache-Control": "public, max-age=3600"
+		}
+	})
+}
 
 export interface FeedPost {
 	id: string
@@ -8,24 +26,6 @@ export interface FeedPost {
 	date: Date
 	lang: Lang
 	tags?: string[]
-}
-
-export interface FeedAlternate {
-	href: string
-	title: string
-	lang?: Lang
-}
-
-export interface FeedOptions {
-	posts: FeedPost[]
-	/** Undefined builds the combined feed, which carries per-item languages. */
-	lang?: Lang
-	siteUrl: string
-	/** Absolute URL of this feed, used by `atom:link rel="self"`. */
-	selfHref: string
-	title: string
-	description: string
-	alternates?: FeedAlternate[]
 }
 
 const byDateDesc = (a: FeedPost, b: FeedPost) =>
@@ -63,7 +63,17 @@ export function buildRssFeed({
 	title,
 	description,
 	alternates = []
-}: FeedOptions): string {
+}: {
+	posts: FeedPost[]
+	/** Undefined builds the combined feed, which carries per-item languages. */
+	lang?: Lang
+	siteUrl: string
+	/** Absolute URL of this feed, used by `atom:link rel="self"`. */
+	selfHref: string
+	title: string
+	description: string
+	alternates?: { href: string; title: string; lang?: Lang }[]
+}): string {
 	const items = [...posts]
 		.sort(byDateDesc)
 		.map((post) => renderItem(post, siteUrl))
@@ -85,6 +95,40 @@ export function buildRssFeed({
 		...items,
 		"  </channel>",
 		"</rss>",
+		""
+	].join("\n")
+}
+
+export interface SitemapEntry {
+	url: string
+	lastmod?: string
+	alternates?: { lang: Lang | "x-default"; href: string }[]
+}
+
+function renderUrl(entry: SitemapEntry): string {
+	const lines = ["  <url>", `    <loc>${escapeXml(entry.url)}</loc>`]
+
+	if (entry.lastmod) {
+		lines.push(`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`)
+	}
+	for (const alternate of entry.alternates ?? []) {
+		lines.push(
+			`    <xhtml:link rel="alternate" hreflang="${alternate.lang}" href="${escapeXml(alternate.href)}" />`
+		)
+	}
+
+	lines.push("  </url>")
+	return lines.join("\n")
+}
+
+export function buildSitemap(entries: SitemapEntry[]): string {
+	const urls = entries.map(renderUrl)
+
+	return [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+		...urls,
+		"</urlset>",
 		""
 	].join("\n")
 }

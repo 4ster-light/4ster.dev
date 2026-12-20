@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro"
-import { clearVisitorCookie, jsonResponse } from "../../../lib/engagement.ts"
+import { clearVisitorCookie, jsonResponse } from "../../../lib/interactions.ts"
 
 export const prerender = false
 

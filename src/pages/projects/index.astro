@@ -4,15 +4,14 @@ import ReposCard from "../../components/ReposCard.astro"
 import leftArrowsIcon from "../../icons/LeftArrows.svg?url"
 import loveIcon from "../../icons/Love.svg?url"
 import BaseLayout from "../../layouts/BaseLayout.astro"
-import { formatUpdated } from "../../lib/format.ts"
-import { languageColor } from "../../lib/languages.ts"
-import { fetchProjects } from "../../lib/projects.ts"
+import { formatUpdated, languageColor } from "../../lib/presentation.ts"
+import { projects } from "../../lib/projects.ts"
 import site from "../../lib/site.ts"
 
 export const prerender = true
 
 const githubToken = import.meta.env.GH_API ?? ""
-const repositories = await fetchProjects(githubToken, { fallbackToSite: true })
+const repositories = await projects.list(githubToken, { fallbackToSite: true })
 
 const canonicalUrl = `${site.baseUrl}/projects`
 ---

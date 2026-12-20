@@ -5,6 +5,7 @@ import LanguageFilter from "../../components/LanguageFilter.astro"
 import PostMeta from "../../components/PostMeta.astro"
 import BaseLayout from "../../layouts/BaseLayout.astro"
 import { publishedPosts } from "../../lib/posts.ts"
+import { ui } from "../../lib/presentation.ts"
 import site, {
 	blogPath,
 	LANGUAGES,
@@ -12,7 +13,6 @@ import site, {
 	OG_LOCALE,
 	otherLanguage
 } from "../../lib/site.ts"
-import { ui } from "../../lib/ui.ts"
 
 export const prerender = true
 

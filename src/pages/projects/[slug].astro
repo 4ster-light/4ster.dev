@@ -4,23 +4,22 @@ import ReposCard from "../../components/ReposCard.astro"
 import leftArrowsIcon from "../../icons/LeftArrows.svg?url"
 import loveIcon from "../../icons/Love.svg?url"
 import BaseLayout from "../../layouts/BaseLayout.astro"
-import { formatUpdated } from "../../lib/format.ts"
-import { languageColor } from "../../lib/languages.ts"
-import { fetchProjectReadme, fetchProjects } from "../../lib/projects.ts"
+import { formatUpdated, languageColor } from "../../lib/presentation.ts"
+import { projects } from "../../lib/projects.ts"
 import site from "../../lib/site.ts"
 
 export const prerender = true
 
 export const getStaticPaths = async () => {
 	const githubToken = import.meta.env.GH_API ?? ""
-	const repositories = await fetchProjects(githubToken, {
+	const repositories = await projects.list(githubToken, {
 		fallbackToSite: true
 	})
 
 	return await Promise.all(
 		repositories.map(async (repository) => {
 			const [owner, repoName] = repository.full_name.split("/")
-			const readme = await fetchProjectReadme(
+			const readme = await projects.readme(
 				owner ?? "",
 				repoName ?? "",
 				githubToken

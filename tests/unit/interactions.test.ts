@@ -2,15 +2,12 @@ import { env } from "cloudflare:workers"
 import { beforeEach, describe, expect, it } from "vitest"
 import {
 	COMMENT_LIMIT,
-	createComment,
-	getLikeState,
-	hasRecentComment,
-	listComments,
-	toggleLike,
+	PostInteractions,
 	validateCommentInput
 } from "../../src/lib/interactions.ts"
 
 const db = env.DB
+const interactions = new PostInteractions(db)
 
 beforeEach(async () => {
 	await db.batch([
@@ -21,34 +18,34 @@ beforeEach(async () => {
 
 describe("likes", () => {
 	it("toggles a visitor like and reports the current state", async () => {
-		expect(await getLikeState(db, "post-a", "visitor-a")).toEqual({
+		expect(await interactions.getLikeState("post-a", "visitor-a")).toEqual({
 			likes: 0,
 			liked: false
 		})
-		expect(await toggleLike(db, "post-a", "visitor-a")).toEqual({
+		expect(await interactions.toggleLike("post-a", "visitor-a")).toEqual({
 			likes: 1,
 			liked: true
 		})
-		expect(await getLikeState(db, "post-a", "visitor-a")).toEqual({
+		expect(await interactions.getLikeState("post-a", "visitor-a")).toEqual({
 			likes: 1,
 			liked: true
 		})
-		expect(await toggleLike(db, "post-a", "visitor-a")).toEqual({
+		expect(await interactions.toggleLike("post-a", "visitor-a")).toEqual({
 			likes: 0,
 			liked: false
 		})
 	})
 
 	it("counts different visitors once each and keeps posts separate", async () => {
-		await toggleLike(db, "post-a", "visitor-a")
-		await toggleLike(db, "post-a", "visitor-b")
-		await toggleLike(db, "post-b", "visitor-a")
+		await interactions.toggleLike("post-a", "visitor-a")
+		await interactions.toggleLike("post-a", "visitor-b")
+		await interactions.toggleLike("post-b", "visitor-a")
 
-		expect(await getLikeState(db, "post-a", "visitor-a")).toEqual({
+		expect(await interactions.getLikeState("post-a", "visitor-a")).toEqual({
 			likes: 2,
 			liked: true
 		})
-		expect(await getLikeState(db, "post-b", "visitor-a")).toEqual({
+		expect(await interactions.getLikeState("post-b", "visitor-a")).toEqual({
 			likes: 1,
 			liked: true
 		})
@@ -85,15 +82,20 @@ describe("comment validation", () => {
 
 describe("comments", () => {
 	it("returns newest comments first and separates posts", async () => {
-		await createComment(db, "post-a", "Ada", "first", "visitor-a")
-		await createComment(db, "post-a", "Grace", "second", "visitor-b")
-		await createComment(db, "post-b", "Linus", "elsewhere", "visitor-c")
+		await interactions.createComment("post-a", "Ada", "first", "visitor-a")
+		await interactions.createComment("post-a", "Grace", "second", "visitor-b")
+		await interactions.createComment(
+			"post-b",
+			"Linus",
+			"elsewhere",
+			"visitor-c"
+		)
 
 		expect(
-			(await listComments(db, "post-a")).map((comment) => comment.body)
+			(await interactions.listComments("post-a")).map((comment) => comment.body)
 		).toEqual(["second", "first"])
 		expect(
-			(await listComments(db, "post-b")).map((comment) => comment.body)
+			(await interactions.listComments("post-b")).map((comment) => comment.body)
 		).toEqual(["elsewhere"])
 	})
 
@@ -107,16 +109,16 @@ describe("comments", () => {
 		)
 		await db.batch(statements)
 
-		const comments = await listComments(db, "post-a")
+		const comments = await interactions.listComments("post-a")
 		expect(comments).toHaveLength(COMMENT_LIMIT)
 		expect(comments[0]?.body).toBe(`comment-${COMMENT_LIMIT + 4}`)
 	})
 
 	it("rate-limits only the same visitor for the cooldown window", async () => {
-		await createComment(db, "post-a", "Ada", "Hello", "visitor-a")
+		await interactions.createComment("post-a", "Ada", "Hello", "visitor-a")
 
-		expect(await hasRecentComment(db, "visitor-a")).toBe(true)
-		expect(await hasRecentComment(db, "visitor-b")).toBe(false)
+		expect(await interactions.hasRecentComment("visitor-a")).toBe(true)
+		expect(await interactions.hasRecentComment("visitor-b")).toBe(false)
 
 		await db
 			.prepare(
@@ -124,27 +126,43 @@ describe("comments", () => {
 			)
 			.bind("visitor-a")
 			.run()
-		expect(await hasRecentComment(db, "visitor-a")).toBe(false)
+		expect(await interactions.hasRecentComment("visitor-a")).toBe(false)
 	})
 })
 
 describe("shared like keys", () => {
 	it("shares one like counter across a pair while comments stay separate", async () => {
-		await toggleLike(db, "hello-world", "visitor-a")
+		await interactions.toggleLike("hello-world", "visitor-a")
 
-		expect(await getLikeState(db, "hello-world", "visitor-b")).toEqual({
-			likes: 1,
-			liked: false
-		})
+		expect(await interactions.getLikeState("hello-world", "visitor-b")).toEqual(
+			{
+				likes: 1,
+				liked: false
+			}
+		)
 
-		await createComment(db, "hello-world", "Ada", "english", "visitor-a")
-		await createComment(db, "hola-mundo", "Ada", "spanish", "visitor-b")
+		await interactions.createComment(
+			"hello-world",
+			"Ada",
+			"english",
+			"visitor-a"
+		)
+		await interactions.createComment(
+			"hola-mundo",
+			"Ada",
+			"spanish",
+			"visitor-b"
+		)
 
 		expect(
-			(await listComments(db, "hello-world")).map((comment) => comment.body)
+			(await interactions.listComments("hello-world")).map(
+				(comment) => comment.body
+			)
 		).toEqual(["english"])
 		expect(
-			(await listComments(db, "hola-mundo")).map((comment) => comment.body)
+			(await interactions.listComments("hola-mundo")).map(
+				(comment) => comment.body
+			)
 		).toEqual(["spanish"])
 	})
 })

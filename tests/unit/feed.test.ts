@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildRssFeed, type FeedPost } from "../../src/lib/feed.ts"
+import { buildRssFeed, type FeedPost } from "../../src/lib/syndication.ts"
 
 const SITE = "https://example.test"
 

@@ -6,12 +6,8 @@ import {
 	hasInteractionConsent,
 	isValidSlug,
 	jsonResponse,
-	setVisitorCookie
-} from "../../../../lib/engagement.ts"
-import {
-	createComment,
-	hasRecentComment,
-	listComments,
+	PostInteractions,
+	setVisitorCookie,
 	validateCommentInput
 } from "../../../../lib/interactions.ts"
 
@@ -21,7 +17,8 @@ export const GET: APIRoute = async ({ params }) => {
 	const slug = params.slug ?? ""
 	if (!isValidSlug(slug)) return errorResponse("Invalid post slug", 400)
 
-	return jsonResponse({ comments: await listComments(env.DB, slug) })
+	const interactions = new PostInteractions(env.DB)
+	return jsonResponse({ comments: await interactions.listComments(slug) })
 }
 
 export const POST: APIRoute = async ({ params, request }) => {
@@ -46,13 +43,13 @@ export const POST: APIRoute = async ({ params, request }) => {
 		return errorResponse(validation.error, 400)
 	}
 
+	const interactions = new PostInteractions(env.DB)
 	const visitor = await getVisitor(request)
-	if (await hasRecentComment(env.DB, visitor.hash)) {
+	if (await interactions.hasRecentComment(visitor.hash)) {
 		return errorResponse("Please wait before posting another comment", 429)
 	}
 
-	const comments = await createComment(
-		env.DB,
+	const comments = await interactions.createComment(
 		slug,
 		validation.author,
 		validation.body,
