@@ -115,16 +115,16 @@ const rssMask = svgMaskUrl(rssIcon)
 		<link rel="preconnect" href="https://avatars.githubusercontent.com">
 		<link
 			rel="preload"
-			href="/fonts/Inter-Regular.ttf"
+			href="/fonts/FiraSans-Regular-latin.woff2"
 			as="font"
-			type="font/ttf"
+			type="font/woff2"
 			crossorigin
 		>
 		<link
 			rel="preload"
-			href="/fonts/Inter-Bold.ttf"
+			href="/fonts/FiraSans-Medium-latin.woff2"
 			as="font"
-			type="font/ttf"
+			type="font/woff2"
 			crossorigin
 		>
 		<link
@@ -160,7 +160,7 @@ const rssMask = svgMaskUrl(rssIcon)
 	<body class="min-h-screen flex flex-col bg-base-100 text-base-content">
 		<a
 			href="#main-content"
-			class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:btn focus:btn-primary"
+			class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:btn focus:btn-primary focus:rounded-none"
 		>
 			Skip to content
 		</a>
@@ -173,7 +173,7 @@ const rssMask = svgMaskUrl(rssIcon)
 			>
 				<a
 					href={site.url}
-					class="text-2xl font-bold tracking-tight text-primary transition-colors hover:text-secondary"
+					class="font-display text-2xl font-medium tracking-tight text-primary transition-colors hover:text-secondary"
 					aria-label="✰λster✰ home"
 				>
 					✰λster✰
@@ -204,7 +204,7 @@ const rssMask = svgMaskUrl(rssIcon)
 
 					<a
 						href={feedPath(lang)}
-						class="inline-flex size-9 items-center justify-center rounded-lg text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
+						class="inline-flex size-9 items-center justify-center rounded-none text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
 						aria-label="Subscribe via RSS"
 						title="RSS feed"
 					>
@@ -219,7 +219,7 @@ const rssMask = svgMaskUrl(rssIcon)
 					<button
 						type="button"
 						data-theme-toggle
-						class="inline-flex size-9 items-center justify-center rounded-lg text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
+						class="inline-flex size-9 items-center justify-center rounded-none text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
 						aria-label="Toggle color theme"
 					>
 						<svg

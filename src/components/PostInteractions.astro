@@ -60,7 +60,7 @@ const copy =
 		<div>
 			<p class="eyebrow">{lang === "es" ? "Conversación" : "Conversation"}</p>
 			<div class="mt-2 flex items-center gap-2.5">
-				<h2 class="text-2xl font-bold tracking-tight">{copy.comments}</h2>
+				<h2 class="text-2xl font-medium tracking-tight">{copy.comments}</h2>
 				<span
 					class="rounded-full bg-base-200 px-2 py-0.5 font-mono text-[0.65rem] text-base-content/55"
 					data-comment-count
@@ -271,7 +271,7 @@ const initializeInteractions = () => {
 					"grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3 py-7 first:pt-2 last:pb-0 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4"
 				const avatar = document.createElement("div")
 				avatar.className =
-					"flex size-9 items-center justify-center rounded-full border border-primary/20 bg-primary/10 font-mono text-[0.65rem] font-semibold uppercase text-primary sm:size-10"
+					"flex size-9 items-center justify-center rounded-full border border-primary/20 bg-primary/10 font-mono text-[0.65rem] uppercase text-primary sm:size-10"
 				avatar.setAttribute("aria-hidden", "true")
 				avatar.textContent = comment.author
 					.trim()
@@ -284,7 +284,7 @@ const initializeInteractions = () => {
 				const header = document.createElement("header")
 				header.className = "flex flex-wrap items-baseline gap-x-3 gap-y-1"
 				const author = document.createElement("strong")
-				author.className = "text-sm font-semibold tracking-tight"
+				author.className = "text-sm font-medium tracking-tight"
 				author.textContent = comment.author
 				const date = document.createElement("time")
 				date.className = "font-mono text-[0.65rem] text-base-content/45"

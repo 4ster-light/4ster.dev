@@ -11,8 +11,8 @@ const { variant = "nav" } = Astro.props
 const mask = svgMaskUrl(cvIcon)
 const buttonClass =
 	variant === "nav"
-		? "inline-flex items-center gap-2 rounded-lg px-3 py-2 font-mono text-xs tracking-wide text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
-		: "btn btn-sm btn-outline gap-2"
+		? "inline-flex items-center gap-2 rounded-none px-3 py-2 font-mono text-xs tracking-wide text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content"
+		: "btn btn-sm btn-outline gap-2 rounded-none"
 const labelClass = variant === "nav" ? "hidden sm:inline" : ""
 ---
 
@@ -44,7 +44,7 @@ const labelClass = variant === "nav" ? "hidden sm:inline" : ""
 		</svg>
 	</button>
 	<ul
-		class="dropdown-content menu z-50 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+		class="dropdown-content menu z-50 mt-2 w-56 rounded-none border border-base-300 bg-base-100 p-2 shadow-lg"
 	>
 		<li class="menu-title">English CV</li>
 		<li>

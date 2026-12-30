@@ -50,7 +50,7 @@ const canonicalUrl = `${site.baseUrl}/projects`
 	{!repositories.length ? (
 		<>
 			<div class="py-16 text-center">
-				<h1 class="mb-4 text-3xl font-bold text-error">Projects Not Found</h1>
+				<h1 class="mb-4 text-3xl font-medium text-error">Projects Not Found</h1>
 				<p class="mb-6 text-base-content/70">
 					The projects you're looking for aren't loading right now.
 				</p>
@@ -71,7 +71,9 @@ const canonicalUrl = `${site.baseUrl}/projects`
 		<div class="flex flex-col gap-10">
 			<header class="flex flex-col gap-3">
 				<p class="eyebrow">Open source</p>
-				<h1 class="text-3xl font-bold tracking-tight md:text-4xl">Projects</h1>
+				<h1 class="text-3xl font-medium tracking-tight md:text-4xl">
+					Projects
+				</h1>
 				<p class="max-w-[70ch] text-base-content/70">
 					Some of the open source projects I maintain. Pick one to read its
 					README, or head over to GitHub to see everything else.
@@ -82,7 +84,7 @@ const canonicalUrl = `${site.baseUrl}/projects`
 				{repositories.map((repo) => (
 					<article class="card-interactive group relative rounded-xl border border-base-300 bg-base-100 p-5">
 						<div class="flex items-start justify-between gap-3">
-							<h2 class="text-lg font-semibold tracking-tight">
+							<h2 class="text-lg font-medium tracking-tight">
 								<a
 									href={`/projects/${repo.name}`}
 									class="relative z-10 transition-colors after:absolute after:inset-0 group-hover:text-primary"

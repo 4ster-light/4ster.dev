@@ -3,19 +3,41 @@
 @plugin "daisyui";
 
 @font-face {
-	font-family: "Inter";
-	src: url("/fonts/Inter-Regular.ttf") format("truetype");
+	font-family: "Fira Sans";
+	src: url("/fonts/FiraSans-Regular-latin.woff2") format("woff2");
 	font-weight: 400;
 	font-style: normal;
 	font-display: swap;
 }
 
 @font-face {
-	font-family: "Inter";
-	src: url("/fonts/Inter-Bold.ttf") format("truetype");
-	font-weight: 700;
+	font-family: "Fira Sans";
+	src: url("/fonts/FiraSans-Italic-latin.woff2") format("woff2");
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Fira Sans";
+	src: url("/fonts/FiraSans-Medium-latin.woff2") format("woff2");
+	font-weight: 500;
 	font-style: normal;
 	font-display: swap;
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+		U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+		U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Fira Sans";
+	src: url("/fonts/FiraSans-Medium-greek.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range:
+		U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
 }
 
 /* Fira Code variable font (weights 300-700), split by unicode-range. */
@@ -79,9 +101,9 @@
 	--color-error: #e06a72;
 	--color-error-content: #210d0f;
 
-	--radius-selector: 1rem;
-	--radius-field: 0.5rem;
-	--radius-box: 0.75rem;
+	--radius-selector: 0;
+	--radius-field: 0;
+	--radius-box: 0;
 
 	--size-selector: 0.25rem;
 	--size-field: 0.25rem;
@@ -119,9 +141,9 @@
 	--color-error: #b3393f;
 	--color-error-content: #f7fbfb;
 
-	--radius-selector: 1rem;
-	--radius-field: 0.5rem;
-	--radius-box: 0.75rem;
+	--radius-selector: 0;
+	--radius-field: 0;
+	--radius-box: 0;
 
 	--size-selector: 0.25rem;
 	--size-field: 0.25rem;
@@ -133,8 +155,11 @@
 }
 
 @theme {
-	--font-sans:
-		"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+	--font-body:
+		"Fira Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+		sans-serif;
+	--font-display:
+		"Fira Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
 		sans-serif;
 	--font-mono:
 		"Fira Code", ui-monospace, "SFMono-Regular", "JetBrains Mono",
@@ -149,7 +174,8 @@
 	}
 
 	body {
-		font-family: var(--font-sans);
+		font-family: var(--font-body);
+		font-weight: 400;
 		line-height: 1.65;
 		text-rendering: optimizeLegibility;
 		-webkit-font-smoothing: antialiased;
@@ -160,8 +186,14 @@
 	h2,
 	h3,
 	h4 {
+		font-family: var(--font-display);
+		font-weight: 500;
 		scroll-margin-top: 6rem;
 		text-wrap: balance;
+	}
+
+	strong {
+		font-weight: 400;
 	}
 
 	p,
@@ -172,7 +204,6 @@
 	:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
-		border-radius: 0.25rem;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -199,6 +230,12 @@
 
 p a {
 	@apply link link-hover link-primary;
+}
+
+/* Keep controls on the same two weights as the page typography. */
+.btn,
+.badge {
+	font-weight: 400;
 }
 
 /* Small caps mono label used for section eyebrows and metadata. */
@@ -236,7 +273,7 @@ p a {
 	@apply max-w-none;
 	@apply prose-p:my-2 sm:prose-p:my-4;
 	@apply prose-headings:my-2 sm:prose-headings:my-4;
-	@apply prose-headings:font-bold prose-headings:tracking-tight;
+	@apply prose-headings:font-medium prose-headings:tracking-tight;
 	@apply prose-li:my-1 sm:prose-li:my-2;
 	@apply prose-blockquote:my-2 sm:prose-blockquote:my-4;
 	@apply prose-pre:my-2 sm:prose-pre:my-4;
