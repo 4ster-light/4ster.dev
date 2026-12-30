@@ -106,17 +106,17 @@ const breadcrumbHome = lang === "es" ? "Inicio" : "Home"
 			<BlogSearch {lang} {tags} documents={searchDocuments} />
 		)}
 
-		<section class="masonry" data-blog-posts>
-			{mine.length > 0 ? (
-				mine.map((post) => (
-					<div data-post-card data-slug={post.id}>
+		{mine.length > 0 ? (
+			<ol class="flex flex-col gap-8" data-blog-posts>
+				{mine.map((post) => (
+					<li data-post-card data-slug={post.id}>
 						<PostMeta post={toCard(post)} headingLevel={2} />
-					</div>
-				))
-			) : (
-				<p class="text-base-content/60">{strings.blog.empty}</p>
-			)}
-		</section>
+					</li>
+				))}
+			</ol>
+		) : (
+			<p class="text-base-content/60">{strings.blog.empty}</p>
+		)}
 
 		{mine.length > 0 && (
 			<div

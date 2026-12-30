@@ -62,7 +62,7 @@ const copy =
 			<div class="mt-2 flex items-center gap-2.5">
 				<h2 class="text-2xl font-medium tracking-tight">{copy.comments}</h2>
 				<span
-					class="rounded-full bg-base-200 px-2 py-0.5 font-mono text-[0.65rem] text-base-content/55"
+					class="rounded-none bg-base-200 px-2 py-0.5 font-mono text-[0.65rem] text-base-content/55"
 					data-comment-count
 				>
 					0
@@ -71,7 +71,7 @@ const copy =
 		</div>
 		<button
 			type="button"
-			class="btn btn-sm btn-outline gap-2 rounded-full px-4"
+			class="btn btn-sm btn-outline gap-2 rounded-none px-4"
 			data-like-button
 			aria-label={copy.like}
 			aria-pressed="false"
@@ -104,7 +104,7 @@ const copy =
 	</p>
 
 	<p
-		class="mt-4 rounded-xl border border-base-300/80 bg-base-200/20 px-4 py-3 text-sm text-base-content/65"
+		class="mt-4 rounded-none border border-base-300/80 bg-base-200/20 px-4 py-3 text-sm text-base-content/65"
 		data-consent-note
 	>
 		{copy.consentRequired}{" "}
@@ -114,7 +114,7 @@ const copy =
 	</p>
 
 	<form
-		class="mt-6 overflow-hidden rounded-2xl border border-base-300/80 bg-base-200/20 transition-colors focus-within:border-primary/50 focus-within:bg-base-200/35"
+		class="mt-6 overflow-hidden rounded-none border border-base-300/80 bg-base-200/20 transition-colors focus-within:border-primary/50 focus-within:bg-base-200/35"
 		data-comment-form
 	>
 		<div class="flex flex-col gap-5 p-4 sm:p-6">
@@ -259,7 +259,7 @@ const initializeInteractions = () => {
 			if (comments.length === 0) {
 				const empty = document.createElement("li")
 				empty.className =
-					"rounded-2xl border border-dashed border-base-300 px-6 py-8 text-center text-sm text-base-content/55"
+					"rounded-none border border-dashed border-base-300 px-6 py-8 text-center text-sm text-base-content/55"
 				empty.textContent = section.dataset.empty ?? "No comments yet."
 				list.appendChild(empty)
 				return
@@ -271,7 +271,7 @@ const initializeInteractions = () => {
 					"grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3 py-7 first:pt-2 last:pb-0 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4"
 				const avatar = document.createElement("div")
 				avatar.className =
-					"flex size-9 items-center justify-center rounded-full border border-primary/20 bg-primary/10 font-mono text-[0.65rem] uppercase text-primary sm:size-10"
+					"flex size-9 items-center justify-center rounded-none border border-primary/20 bg-primary/10 font-mono text-[0.65rem] uppercase text-primary sm:size-10"
 				avatar.setAttribute("aria-hidden", "true")
 				avatar.textContent = comment.author
 					.trim()

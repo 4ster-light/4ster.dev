@@ -12,11 +12,11 @@ const { href = site.githubSponsors } = Astro.props
 	href={href}
 	target="_blank"
 	rel="noopener noreferrer"
-	class="group flex flex-col gap-4 rounded-xl border border-base-300 bg-base-200/20 p-5 transition-colors hover:border-primary/50 hover:bg-base-200/40 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6"
+	class="group flex flex-col gap-4 rounded-none border border-base-300 bg-base-200/20 p-5 transition-colors hover:border-primary/50 hover:bg-base-200/40 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6"
 >
 	<div class="flex min-w-0 items-start gap-4 sm:items-center">
 		<span
-			class="flex size-11 shrink-0 items-center justify-center rounded-lg border border-base-300 bg-base-100 text-base-content/80"
+			class="flex size-11 shrink-0 items-center justify-center rounded-none border border-base-300 bg-base-100 text-base-content/80"
 			aria-hidden="true"
 		>
 			<svg
@@ -37,7 +37,9 @@ const { href = site.githubSponsors } = Astro.props
 			</p>
 		</div>
 	</div>
-	<span class="btn btn-sm btn-primary shrink-0 gap-2 self-start sm:self-auto">
+	<span
+		class="btn btn-sm btn-primary shrink-0 gap-2 self-start rounded-none sm:self-auto"
+	>
 		Sponsor on GitHub
 		<span
 			aria-hidden="true"
