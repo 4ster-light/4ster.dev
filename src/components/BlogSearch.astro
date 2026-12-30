@@ -370,10 +370,9 @@ const initializeBlogSearch = () => {
 
 				renderHighlightedText(tag.element, tag.label, tokens)
 
-				tag.element.classList.toggle("bg-primary/20", highlighted)
+				tag.element.classList.toggle("bg-primary/15", highlighted)
 				tag.element.classList.toggle("text-primary", highlighted)
 				tag.element.classList.toggle("border-primary/40", highlighted)
-				tag.element.classList.toggle("bg-base-200", !highlighted)
 				tag.element.classList.toggle("text-base-content/60", !highlighted)
 				tag.element.classList.toggle("border-transparent", !highlighted)
 				tag.element.dataset.tagHighlighted = highlighted ? "true" : "false"
