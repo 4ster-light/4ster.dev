@@ -203,11 +203,11 @@ importers:
         specifier: ^5.8.3
         version: 5.8.3
       marked:
-        specifier: ^15.0.12
-        version: 15.0.12
+        specifier: ^18.4.4
+        version: 18.4.4
       marked-gfm-heading-id:
         specifier: ^4.1.5
-        version: 4.1.5(marked@15.0.12)
+        version: 4.1.5(marked@18.4.4)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -2374,9 +2374,9 @@ packages:
     peerDependencies:
       marked: '>=13 <19'
 
-  marked@15.0.12:
-    resolution: {integrity: sha512-8dD6FusOQSrpv9Z1rdNMdlSgQOIP880DHqnohobOmYLElGEqAL/JvxvuxZO16r4HtjTlfPRDC1hbvxC9dPN2nA==}
-    engines: {node: '>= 18'}
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
+    engines: {node: '>= 20'}
     hasBin: true
 
   match-sorter@8.3.3:
@@ -5420,12 +5420,12 @@ snapshots:
 
   markdown-table@3.0.4: {}
 
-  marked-gfm-heading-id@4.1.5(marked@15.0.12):
+  marked-gfm-heading-id@4.1.5(marked@18.4.4):
     dependencies:
       github-slugger: 2.0.0
-      marked: 15.0.12
+      marked: 18.4.4
 
-  marked@15.0.12: {}
+  marked@18.4.4: {}
 
   match-sorter@8.3.3:
     dependencies:
