@@ -2,12 +2,12 @@
 
 # [4ster.dev](https://4ster.dev)
 
-[![CI](https://github.com/4ster-light/4ster.dev/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/4ster-light/http/actions/workflows/ci.yml)
-[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=githubsponsors)](https://github.com/sponsors/4ster-light)
-[![Other sponsorship options](https://img.shields.io/badge/Other%20Sponsorship%20options-%204ster.dev-blue)](https://4ster.dev/sponsor)
+[![CI](https://img.shields.io/github/actions/workflow/status/4ster-light/4ster.dev/ci.yml?branch=main&label=CI&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/4ster-light/4ster.dev/actions/workflows/ci.yml)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/4ster-light)
+[![Other sponsorship options](https://img.shields.io/badge/Other%20sponsorship-4ster.dev-1f7a6e?style=flat-square&logo=astro&logoColor=white)](https://4ster.dev/sponsor)
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![License: CC BY-NC-SA 4.0](https://licensebuttons.net/l/by-nc-sa/4.0/80x15.png)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+[![Code License: Apache 2.0](https://img.shields.io/badge/code-Apache%202.0-blue?style=flat-square&logo=apache&logoColor=white)](LICENSE)
+[![Content License: CC BY-NC-SA 4.0](https://img.shields.io/badge/content-CC%20BY--NC--SA%204.0-ef9421?style=flat-square&logo=creativecommons&logoColor=white)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 </div>
 
