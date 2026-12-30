@@ -1,11 +1,13 @@
 ---
 import { getCollection } from "astro:content"
 import type { GetStaticPaths } from "astro"
+import BlogSearch from "../../components/BlogSearch.astro"
 import LanguageFilter from "../../components/LanguageFilter.astro"
 import PostMeta from "../../components/PostMeta.astro"
 import BaseLayout from "../../layouts/BaseLayout.astro"
 import { publishedPosts } from "../../lib/posts.ts"
 import { ui } from "../../lib/presentation.ts"
+import { extractTagCounts, toSearchDocument } from "../../lib/search.ts"
 import site, {
 	blogPath,
 	LANGUAGES,
@@ -25,6 +27,8 @@ const posts = publishedPosts(await getCollection("posts"))
 const postsIn = (value: Lang) =>
 	posts.filter((post) => post.data.lang === value)
 const mine = postsIn(lang)
+const tags = extractTagCounts(mine)
+const searchDocuments = mine.map(toSearchDocument)
 const counts = { en: postsIn("en").length, es: postsIn("es").length }
 
 const toCard = (post: (typeof posts)[number]) => ({
@@ -98,13 +102,38 @@ const breadcrumbHome = lang === "es" ? "Inicio" : "Home"
 
 		<LanguageFilter {counts} current={lang} />
 
-		<section class="masonry">
+		{mine.length > 0 && (
+			<BlogSearch {lang} {tags} documents={searchDocuments} />
+		)}
+
+		<section class="masonry" data-blog-posts>
 			{mine.length > 0 ? (
-				mine.map((post) => <PostMeta post={toCard(post)} headingLevel={2} />)
+				mine.map((post) => (
+					<div data-post-card data-slug={post.id}>
+						<PostMeta post={toCard(post)} headingLevel={2} />
+					</div>
+				))
 			) : (
 				<p class="text-base-content/60">{strings.blog.empty}</p>
 			)}
 		</section>
+
+		{mine.length > 0 && (
+			<div
+				class="hidden flex-col items-start gap-3 border border-dashed border-base-300 p-8"
+				data-blog-empty
+				hidden
+			>
+				<p class="text-sm text-base-content/70">{strings.blog.noResults}</p>
+				<button
+					type="button"
+					class="btn btn-sm btn-outline rounded-none font-mono"
+					data-search-reset
+				>
+					{strings.blog.resetFilters}
+				</button>
+			</div>
+		)}
 
 		<p class="font-mono text-xs text-base-content/50">
 			<a href={blogPath(otherLanguage(lang))} class="link link-hover">
