@@ -125,7 +125,16 @@ const UI = {
 			description:
 				"I write about the things I am learning and building: interpreters, procedural generation, tooling, and whatever else catches my attention.",
 			empty: "No English posts yet.",
-			filterLabel: "Browse posts by language"
+			filterLabel: "Browse posts by language",
+			searchLabel: "Search posts",
+			searchPlaceholder: "Search titles, descriptions, and tags…",
+			clearSearch: "Clear search",
+			tagFilterLabel: "Filter by tag",
+			moreTags: "+{count} more",
+			lessTags: "Show less",
+			resetFilters: "Reset filters",
+			noResults: "No posts match your search.",
+			resultsSummary: "Showing {shown} of {total} posts"
 		},
 		post: {
 			older: "← Older",
@@ -144,7 +153,16 @@ const UI = {
 			description:
 				"Escribo sobre lo que voy aprendiendo y construyendo: intérpretes, generación procedural, herramientas y cualquier otra cosa que me llame la atención.",
 			empty: "Ningún artículo en español por ahora...",
-			filterLabel: "Explorar artículos por idioma"
+			filterLabel: "Explorar artículos por idioma",
+			searchLabel: "Buscar artículos",
+			searchPlaceholder: "Buscar en títulos, descripciones y etiquetas…",
+			clearSearch: "Limpiar búsqueda",
+			tagFilterLabel: "Filtrar por etiqueta",
+			moreTags: "+{count} más",
+			lessTags: "Mostrar menos",
+			resetFilters: "Restablecer filtros",
+			noResults: "Ningún artículo coincide con tu búsqueda.",
+			resultsSummary: "Mostrando {shown} de {total} artículos"
 		},
 		post: {
 			older: "← Más antiguo",

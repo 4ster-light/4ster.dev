@@ -422,3 +422,15 @@ p a {
 .code-copy:hover {
 	@apply bg-white/20 text-white;
 }
+
+/* Hide the browser's built-in clear icon when using our custom clear button. */
+[data-search-input]::-webkit-search-cancel-button {
+	display: none;
+}
+
+/* Highlight matched keyword terms inside blog search result cards. */
+.search-highlight {
+	background: color-mix(in oklab, var(--color-primary) 26%, transparent);
+	color: inherit;
+	padding-inline: 0.125rem;
+}
