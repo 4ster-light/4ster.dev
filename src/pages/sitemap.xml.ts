@@ -3,8 +3,11 @@ import type { APIRoute } from "astro"
 import { findTranslation, postLang, publishedPosts } from "../lib/posts.ts"
 import { FEATURED_REPOS } from "../lib/projects.ts"
 import site, { blogPath, LANGUAGES, postPath } from "../lib/site.ts"
-import { buildSitemap, type SitemapEntry } from "../lib/sitemap.ts"
-import { xmlResponse } from "../lib/xml.ts"
+import {
+	buildSitemap,
+	type SitemapEntry,
+	xmlResponse
+} from "../lib/syndication.ts"
 
 export const prerender = true
 

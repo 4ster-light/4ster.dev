@@ -1,9 +1,8 @@
 import { getCollection } from "astro:content"
 import type { APIRoute } from "astro"
-import { buildRssFeed } from "../lib/feed.ts"
 import { publishedPosts, toFeedPost } from "../lib/posts.ts"
 import site, { combinedFeedPath, feedPath } from "../lib/site.ts"
-import { xmlResponse } from "../lib/xml.ts"
+import { buildRssFeed, xmlResponse } from "../lib/syndication.ts"
 
 export const prerender = true
 

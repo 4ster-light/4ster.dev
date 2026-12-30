@@ -6,9 +6,9 @@ import {
 	hasInteractionConsent,
 	isValidSlug,
 	jsonResponse,
+	PostInteractions,
 	setVisitorCookie
-} from "../../../lib/engagement.ts"
-import { getLikeState, toggleLike } from "../../../lib/interactions.ts"
+} from "../../../lib/interactions.ts"
 
 export const prerender = false
 
@@ -30,7 +30,8 @@ export const GET: APIRoute = async ({ params, request }) => {
 
 	const visitor = await getVisitor(request)
 	const headers = setVisitorCookie(new Headers(), request, visitor.token)
-	const state = await getLikeState(env.DB, key, visitor.hash)
+	const interactions = new PostInteractions(env.DB)
+	const state = await interactions.getLikeState(key, visitor.hash)
 	return jsonResponse(state, 200, headers)
 }
 
@@ -43,6 +44,7 @@ export const POST: APIRoute = async ({ params, request }) => {
 
 	const visitor = await getVisitor(request)
 	const headers = setVisitorCookie(new Headers(), request, visitor.token)
-	const state = await toggleLike(env.DB, key, visitor.hash)
+	const interactions = new PostInteractions(env.DB)
+	const state = await interactions.toggleLike(key, visitor.hash)
 	return jsonResponse(state, 200, headers)
 }

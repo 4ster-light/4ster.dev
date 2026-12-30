@@ -45,36 +45,6 @@ function langId(lang?: string): BundledLanguage | undefined {
 	return id && id in bundledLanguages ? (id as BundledLanguage) : undefined
 }
 
-// Marked does not await async renderers, so languages are loaded in an async
-// prepass before parsing (a no-op when they are already loaded).
-async function preloadHighlightLanguages(tokens: Token[]): Promise<void> {
-	const langs = new Set<BundledLanguage>()
-	walkTokens(tokens, (token) => {
-		if (token.type === "code") {
-			const id = langId((token as Tokens.Code).lang)
-			if (id) langs.add(id)
-		}
-	})
-	await Promise.all(
-		[...langs].map((lang) =>
-			shiki.getLoadedLanguages().includes(lang)
-				? Promise.resolve()
-				: shiki.loadLanguage(lang)
-		)
-	)
-}
-
-function highlight(
-	highlighter: Highlighter,
-	code: string,
-	lang?: string
-): string {
-	return highlighter.codeToHtml(code, {
-		lang: langId(lang) ?? "plaintext",
-		theme: "vitesse-dark"
-	})
-}
-
 function escapeAttribute(value: string): string {
 	return value
 		.replace(/&/g, "&amp;")
@@ -92,32 +62,10 @@ function renderPlainImage(token: Tokens.Image, priority = false): string {
 	return `<img src="${escapeAttribute(token.href)}" alt="${alt}"${loading} decoding="async"${title}>`
 }
 
-export type ResolveImage = (
-	token: Tokens.Image,
-	priority: boolean
-) => Promise<string | undefined> | string | undefined
-
-export type RewriteUrl = (
-	href: string,
-	kind: "link" | "image"
-) => string | undefined
-
-export interface RenderMarkdownOptions {
-	/**
-	 * Optional hook to replace the HTML for an image. Receives the first image
-	 * in the document with `priority: true`. Return `undefined` to fall back to
-	 * a plain lazy-loaded `<img>`.
-	 */
-	resolveImage?: ResolveImage
-	/**
-	 * Optional hook to rewrite link/image destinations before rendering. Used
-	 * for READMEs to resolve repo-relative paths against GitHub. Returning
-	 * `undefined` leaves the URL unchanged.
-	 */
-	rewriteUrl?: RewriteUrl
-}
-
-function rewriteHtmlUrls(html: string, rewriteUrl: RewriteUrl): string {
+function rewriteHtmlUrls(
+	html: string,
+	rewriteUrl: (href: string, kind: "link" | "image") => string | undefined
+): string {
 	return html.replace(
 		/\b(src|href)\s*=\s*("([^"]*)"|'([^']*)')/gi,
 		(
@@ -140,7 +88,10 @@ function rewriteHtmlUrls(html: string, rewriteUrl: RewriteUrl): string {
 	)
 }
 
-function rewriteTokenUrls(tokens: Token[], rewriteUrl: RewriteUrl): void {
+function rewriteTokenUrls(
+	tokens: Token[],
+	rewriteUrl: (href: string, kind: "link" | "image") => string | undefined
+): void {
 	walkTokens(tokens, (token) => {
 		if (token.type === "link" || token.type === "image") {
 			const link = token as Tokens.Link | Tokens.Image
@@ -153,87 +104,131 @@ function rewriteTokenUrls(tokens: Token[], rewriteUrl: RewriteUrl): void {
 	})
 }
 
-async function resolveImages(
-	tokens: Token[],
-	imageHtml: Map<string, string>,
-	resolveImage?: ResolveImage
-): Promise<void> {
-	const imageTokens: Tokens.Image[] = []
-	walkTokens(tokens, (token) => {
-		if (token.type === "image") imageTokens.push(token as Tokens.Image)
+function normalizeHighlightedCode(html: string): string {
+	// Shiki closes each line's span with a newline separator; strip the
+	// newlines and inject line numbers as inline spans.
+	const normalized = html.replace(
+		/<\/span>\s*(?=<span class="line">)/g,
+		"</span>"
+	)
+	let lineNumber = 0
+	return normalized.replace(/<span class="line">/g, () => {
+		lineNumber += 1
+		return `<span class="line"><span class="line-number">${lineNumber}</span>`
 	})
-
-	let first = true
-	for (const token of imageTokens) {
-		if (imageHtml.has(token.href)) continue
-		const priority = first
-		first = false
-
-		const resolved = resolveImage
-			? await resolveImage(token, priority)
-			: undefined
-		imageHtml.set(token.href, resolved ?? renderPlainImage(token, priority))
-	}
 }
 
-const baseRenderer = {
-	codespan(token) {
-		return `<code class="shiki-inline">${token.text}</code>`
-	},
-	code(token) {
+/** Class-based Markdown pipeline around Marked + Shiki; methods stay composable. */
+export class MarkdownRenderer {
+	constructor(private readonly highlighter: Highlighter) {}
+
+	async render(
+		markdown: string,
+		options: {
+			/**
+			 * Optional hook to replace the HTML for an image. Receives the first image
+			 * in the document with `priority: true`. Return `undefined` to fall back to
+			 * a plain lazy-loaded `<img>`.
+			 */
+			resolveImage?: (
+				token: Tokens.Image,
+				priority: boolean
+			) => Promise<string | undefined> | string | undefined
+			/**
+			 * Optional hook to rewrite link/image destinations before rendering. Used
+			 * for READMEs to resolve repo-relative paths against GitHub. Returning
+			 * `undefined` leaves the URL unchanged.
+			 */
+			rewriteUrl?: (href: string, kind: "link" | "image") => string | undefined
+		} = {}
+	): Promise<string> {
+		const imageHtml = new Map<string, string>()
+		const marked = new Marked(gfmHeadingId(), {
+			renderer: this.createRenderer(imageHtml)
+		})
+		const tokens = marked.lexer(markdown)
+		if (options.rewriteUrl) rewriteTokenUrls(tokens, options.rewriteUrl)
+		await this.preloadLanguages(tokens)
+		await this.resolveImages(tokens, imageHtml, options.resolveImage)
+
+		// Parsing from mutated tokens preserves URL rewrites; reset the heading
+		// slugger that `parse()` would normally reset in its preprocess hook.
+		resetHeadings()
+		return marked.parser(tokens)
+	}
+
+	private createRenderer(imageHtml: Map<string, string>): RendererObject {
+		return {
+			codespan: (token) => `<code class="shiki-inline">${token.text}</code>`,
+			code: (token) => this.renderCode(token),
+			image: (token) => imageHtml.get(token.href) ?? renderPlainImage(token)
+		}
+	}
+
+	private renderCode(token: Tokens.Code): string {
 		const code = token.text.replace(/^\n+|\n+$/g, "")
 		let html: string
 		try {
-			html = highlight(shiki, code, token.lang)
+			html = this.highlight(code, token.lang)
 		} catch (_error) {
 			// Unknown language or highlighter failure: fall back to plaintext so
 			// the block keeps its styling instead of degrading to a bare <pre>.
-			html = highlight(shiki, code)
+			html = this.highlight(code)
 		}
+		return `<div class="shiki-wrapper">${normalizeHighlightedCode(html)}</div>\n`
+	}
 
-		// Shiki closes each line's span with a newline separator; strip the
-		// newlines and inject line numbers as inline spans.
-		const normalized = html.replace(
-			/<\/span>\s*(?=<span class="line">)/g,
-			"</span>"
+	private highlight(code: string, lang?: string): string {
+		return this.highlighter.codeToHtml(code, {
+			lang: langId(lang) ?? "plaintext",
+			theme: "vitesse-dark"
+		})
+	}
+
+	// Marked does not await async renderers, so languages are loaded in an async
+	// prepass before parsing (a no-op when they are already loaded).
+	private async preloadLanguages(tokens: Token[]): Promise<void> {
+		const langs = new Set<BundledLanguage>()
+		walkTokens(tokens, (token) => {
+			if (token.type === "code") {
+				const id = langId((token as Tokens.Code).lang)
+				if (id) langs.add(id)
+			}
+		})
+		await Promise.all(
+			[...langs].map((lang) =>
+				this.highlighter.getLoadedLanguages().includes(lang)
+					? Promise.resolve()
+					: this.highlighter.loadLanguage(lang)
+			)
 		)
+	}
 
-		let lineNumber = 0
-		const highlighted = normalized.replace(/<span class="line">/g, () => {
-			lineNumber += 1
-			return `<span class="line"><span class="line-number">${lineNumber}</span>`
+	private async resolveImages(
+		tokens: Token[],
+		imageHtml: Map<string, string>,
+		resolveImage?: (
+			token: Tokens.Image,
+			priority: boolean
+		) => Promise<string | undefined> | string | undefined
+	): Promise<void> {
+		const imageTokens: Tokens.Image[] = []
+		walkTokens(tokens, (token) => {
+			if (token.type === "image") imageTokens.push(token as Tokens.Image)
 		})
 
-		return `<div class="shiki-wrapper">${highlighted}</div>\n`
-	}
-} satisfies RendererObject
+		let first = true
+		for (const token of imageTokens) {
+			if (imageHtml.has(token.href)) continue
+			const priority = first
+			first = false
 
-/**
- * Renders Markdown to HTML. Shiki languages are preloaded before parsing and
- * images are lazily loaded/decoded by default; callers can supply a
- * `resolveImage` hook to optimize local images (see `post-images.ts`).
- */
-export async function renderMarkdown(
-	markdown: string,
-	options: RenderMarkdownOptions = {}
-): Promise<string> {
-	const imageHtml = new Map<string, string>()
-	const marked = new Marked(gfmHeadingId(), {
-		renderer: {
-			...baseRenderer,
-			image(token) {
-				return imageHtml.get(token.href) ?? renderPlainImage(token)
-			}
+			const resolved = resolveImage
+				? await resolveImage(token, priority)
+				: undefined
+			imageHtml.set(token.href, resolved ?? renderPlainImage(token, priority))
 		}
-	})
-
-	const tokens = marked.lexer(markdown)
-	if (options.rewriteUrl) rewriteTokenUrls(tokens, options.rewriteUrl)
-	await preloadHighlightLanguages(tokens)
-	await resolveImages(tokens, imageHtml, options.resolveImage)
-
-	// Parsing from mutated tokens preserves URL rewrites; reset the heading
-	// slugger that `parse()` would normally reset in its preprocess hook.
-	resetHeadings()
-	return marked.parser(tokens)
+	}
 }
+
+export const markdownRenderer = new MarkdownRenderer(shiki)

@@ -8,17 +8,16 @@ import TocSidebar from "../../../components/TocSidebar.astro"
 import leftArrowsIcon from "../../../icons/LeftArrows.svg?url"
 import loveIcon from "../../../icons/Love.svg?url"
 import BaseLayout from "../../../layouts/BaseLayout.astro"
-import { renderMarkdown } from "../../../lib/marked.ts"
+import { markdownRenderer } from "../../../lib/marked.ts"
 import { resolvePostImage } from "../../../lib/post-images.ts"
-import { interactionKey } from "../../../lib/posts.ts"
+import { extractHeadings, interactionKey } from "../../../lib/posts.ts"
+import { ui } from "../../../lib/presentation.ts"
 import site, {
 	blogPath,
 	OG_LOCALE,
 	otherLanguage,
 	postPath
 } from "../../../lib/site.ts"
-import { extractHeadings } from "../../../lib/toc.ts"
-import { ui } from "../../../lib/ui.ts"
 
 export const prerender = true
 
@@ -52,7 +51,9 @@ const translatedPost = post.data.translationKey
 	: undefined
 
 const parsed = extractHeadings(
-	await renderMarkdown(post.body || "", { resolveImage: resolvePostImage })
+	await markdownRenderer.render(post.body || "", {
+		resolveImage: resolvePostImage
+	})
 )
 const recentPosts = allPosts
 	.filter(
@@ -178,12 +179,12 @@ const olderPost =
 			{olderPost ? (
 				<a
 					href={`/${lang}/posts/${olderPost.id}`}
-					class="group flex flex-col gap-1 rounded-xl border border-base-300 p-4 transition-colors hover:border-primary/40 hover:bg-base-200/40"
+					class="group flex flex-col gap-1 rounded-none border border-base-300 p-4 transition-colors hover:border-primary/40 hover:bg-base-200/40"
 				>
 					<span class="font-mono text-xs uppercase tracking-widest text-base-content/50">
 						{strings.post.older}
 					</span>
-					<span class="font-semibold transition-colors group-hover:text-primary">
+					<span class="font-medium transition-colors group-hover:text-primary">
 						{olderPost.data.title}
 					</span>
 				</a>
@@ -193,12 +194,12 @@ const olderPost =
 			{newerPost ? (
 				<a
 					href={`/${lang}/posts/${newerPost.id}`}
-					class="group flex flex-col items-end gap-1 rounded-xl border border-base-300 p-4 text-right transition-colors hover:border-primary/40 hover:bg-base-200/40 sm:col-start-2"
+					class="group flex flex-col items-end gap-1 rounded-none border border-base-300 p-4 text-right transition-colors hover:border-primary/40 hover:bg-base-200/40 sm:col-start-2"
 				>
 					<span class="font-mono text-xs uppercase tracking-widest text-base-content/50">
 						{strings.post.newer}
 					</span>
-					<span class="font-semibold transition-colors group-hover:text-primary">
+					<span class="font-medium transition-colors group-hover:text-primary">
 						{newerPost.data.title}
 					</span>
 				</a>

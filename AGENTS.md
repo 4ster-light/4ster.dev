@@ -37,16 +37,17 @@
 
 - `src/pages/` is the app surface: home, projects, article routes, and the JSON API live here.
 - `src/content/posts/` holds blog posts.
-- `src/lib/feed.ts` and `src/lib/sitemap.ts` build the XML feeds and sitemap; `src/lib/ui.ts` holds
-  the English and Spanish page strings.
-- `src/lib/projects.ts` fetches featured GitHub repos and README content for the projects pages/API.
-- `src/lib/marked.ts` renders post/README Markdown to HTML; `src/lib/post-images.ts` resolves
-  Markdown `/uploads/...` images against `src/assets/uploads` using Astro's build-time image
-  service (the Cloudflare adapter uses `imageService: "compile"`).
+- `src/lib/syndication.ts` builds the XML feeds and sitemap; `src/lib/presentation.ts` holds the
+  English and Spanish page strings, date/reading formatting, language colours and SVG mask helper.
+- `src/lib/projects.ts` runs the GitHub projects service (`GitHubProjects`) that fetches featured
+  repos and README content for the projects pages/API.
+- `src/lib/marked.ts` renders post/README Markdown to HTML via `MarkdownRenderer`;
+  `src/lib/post-images.ts` resolves Markdown `/uploads/...` images against `src/assets/uploads`
+  using Astro's build-time image service (the Cloudflare adapter uses `imageService: "compile"`).
+- `src/lib/posts.ts` provides post collection helpers, translation lookup and TOC heading extraction.
 - `migrations/` contains the tracked D1 schema migrations for post interactions.
-- `src/lib/engagement.ts` handles visitor cookies, consent checks, slug validation, and JSON/error
-  responses.
-- `src/lib/interactions.ts` contains the D1 repository operations and comment input validation.
+- `src/lib/interactions.ts` handles visitor cookies, consent checks, slug validation, JSON/error
+  responses, comment input validation, and the `PostInteractions` D1 repository.
 - `src/pages/api/likes/[key].ts` and `src/pages/api/posts/[slug]/comments.ts` implement likes/comments;
   `src/pages/api/engagement/consent.ts` clears the visitor cookie when consent is denied.
 - `src/components/PostInteractions.astro` renders the discussion UI and

@@ -12,6 +12,10 @@ export const BCP47: Record<Lang, string> = { en: "en-US", es: "es-ES" }
 export const OG_LOCALE: Record<Lang, string> = { en: "en_US", es: "es_ES" }
 
 export const blogPath = (lang: Lang): string => `/${lang}/blog`
+export const blogTagPath = (lang: Lang, tag: string): string =>
+	`${blogPath(lang)}?tag=${encodeURIComponent(tag)}`
+export const searchIndexPath = (lang: Lang): string =>
+	`/${lang}/search-index.json`
 export const feedPath = (lang: Lang): string => `/${lang}/rss.xml`
 export const postPath = (lang: Lang, slug: string): string =>
 	`/${lang}/posts/${slug}`

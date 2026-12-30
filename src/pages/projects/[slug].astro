@@ -4,23 +4,22 @@ import ReposCard from "../../components/ReposCard.astro"
 import leftArrowsIcon from "../../icons/LeftArrows.svg?url"
 import loveIcon from "../../icons/Love.svg?url"
 import BaseLayout from "../../layouts/BaseLayout.astro"
-import { formatUpdated } from "../../lib/format.ts"
-import { languageColor } from "../../lib/languages.ts"
-import { fetchProjectReadme, fetchProjects } from "../../lib/projects.ts"
+import { formatUpdated, languageColor } from "../../lib/presentation.ts"
+import { projects } from "../../lib/projects.ts"
 import site from "../../lib/site.ts"
 
 export const prerender = true
 
 export const getStaticPaths = async () => {
 	const githubToken = import.meta.env.GH_API ?? ""
-	const repositories = await fetchProjects(githubToken, {
+	const repositories = await projects.list(githubToken, {
 		fallbackToSite: true
 	})
 
 	return await Promise.all(
 		repositories.map(async (repository) => {
 			const [owner, repoName] = repository.full_name.split("/")
-			const readme = await fetchProjectReadme(
+			const readme = await projects.readme(
 				owner ?? "",
 				repoName ?? "",
 				githubToken
@@ -86,10 +85,10 @@ const canonicalUrl = `${site.baseUrl}/projects/${repository.name}`
 	<article class="flex flex-col gap-8">
 		<header class="flex flex-col gap-3 border-b border-base-300 pb-8">
 			<p class="eyebrow">Project</p>
-			<h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+			<h1 class="text-3xl font-medium tracking-tight md:text-4xl">
 				{repository.name}
 			</h1>
-			<p class="max-w-[70ch] text-base-content/70">{description}</p>
+			<p class="text-base-content/70">{description}</p>
 			<div
 				class="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-base-content/60"
 			>
@@ -142,13 +141,13 @@ const canonicalUrl = `${site.baseUrl}/projects/${repository.name}`
 			href={repository.url}
 			target="_blank"
 			rel="noopener"
-			class="btn btn-primary gap-2 self-start"
+			class="btn btn-primary gap-2 self-start rounded-none"
 		>
 			View on GitHub ↗
 		</a>
 
 		<section
-			class="prose project-readme card card-border rounded-2xl bg-base-200/20 p-5 sm:p-8 overflow-hidden"
+			class="prose project-readme card card-border rounded-none bg-base-200/20 p-5 sm:p-8 overflow-hidden"
 			set:html={repository.readme || "<p>No README available.</p>"}
 		/>
 

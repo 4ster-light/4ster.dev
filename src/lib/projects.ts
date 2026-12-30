@@ -1,4 +1,4 @@
-import { renderMarkdown } from "./marked.ts"
+import { markdownRenderer } from "./marked.ts"
 
 export const FEATURED_REPOS = [
 	"artscii",
@@ -22,22 +22,6 @@ export interface Repository {
 	updated_at: string
 	readme?: string
 }
-
-interface RawRepository {
-	id: number
-	full_name: string
-	name: string
-	html_url: string
-	description?: string
-	stargazers_count: number
-	forks: number
-	language?: string
-	topics?: string[]
-	updated_at: string
-}
-
-const projectsCache = new Map<string, Promise<Repository[]>>()
-const readmeCache = new Map<string, Promise<string>>()
 
 function githubHeaders(token: string): Headers {
 	const headers = new Headers({
@@ -106,54 +90,45 @@ async function renderReadme(
 	repo: string,
 	markdown: string
 ): Promise<string> {
-	return await renderMarkdown(markdown, {
+	return await markdownRenderer.render(markdown, {
 		rewriteUrl: (href, kind) => resolveReadmeUrl(owner, repo, href, kind)
 	})
 }
 
-function fetchReadme(
+async function fetchReadmeMarkdown(
 	owner: string,
 	repo: string,
 	token: string
 ): Promise<string> {
-	const cacheKey = `${token || "__no_token__"}:${owner}/${repo}`
-	const cached = readmeCache.get(cacheKey)
-	if (cached) return cached
+	const response = await fetchGitHub(
+		`https://api.github.com/repos/${owner}/${repo}/readme`,
+		token
+	)
 
-	const promise = (async () => {
-		const response = await fetchGitHub(
-			`https://api.github.com/repos/${owner}/${repo}/readme`,
-			token
-		)
-
-		if (response.ok) {
-			const { content } = (await response.json()) as { content?: string }
-			if (content) {
-				const decodedContent = atob(content.replace(/\s/g, ""))
-				const bytes = Uint8Array.from(decodedContent, (char) =>
-					char.charCodeAt(0)
-				)
-				const utf8Content = new TextDecoder("utf-8").decode(bytes)
-				return await renderReadme(owner, repo, utf8Content)
-			}
+	if (response.ok) {
+		const { content } = (await response.json()) as { content?: string }
+		if (content) {
+			const decodedContent = atob(content.replace(/\s/g, ""))
+			const bytes = Uint8Array.from(decodedContent, (char) =>
+				char.charCodeAt(0)
+			)
+			const utf8Content = new TextDecoder("utf-8").decode(bytes)
+			return await renderReadme(owner, repo, utf8Content)
 		}
+	}
 
-		// The GitHub API is rate-limited per IP, including on build machines. The
-		// raw CDN is not subject to that limit, so fall back to it for READMEs.
-		for (const file of ["README.md", "readme.md"]) {
-			const rawResponse = await fetch(
-				`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${file}`
-			).catch(() => null)
-			if (rawResponse?.ok) {
-				return await renderReadme(owner, repo, await rawResponse.text())
-			}
+	// The GitHub API is rate-limited per IP, including on build machines. The
+	// raw CDN is not subject to that limit, so fall back to it for READMEs.
+	for (const file of ["README.md", "readme.md"]) {
+		const rawResponse = await fetch(
+			`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${file}`
+		).catch(() => null)
+		if (rawResponse?.ok) {
+			return await renderReadme(owner, repo, await rawResponse.text())
 		}
+	}
 
-		return ""
-	})().catch(() => "")
-
-	readmeCache.set(cacheKey, promise)
-	return promise
+	return ""
 }
 
 async function fetchRepositoriesFromGitHub(
@@ -171,7 +146,18 @@ async function fetchRepositoriesFromGitHub(
 		)
 	}
 
-	const data = (await response.json()) as RawRepository[]
+	const data = (await response.json()) as {
+		full_name: string
+		name: string
+		html_url: string
+		description?: string
+		stargazers_count: number
+		forks: number
+		language?: string
+		topics?: string[]
+		updated_at: string
+	}[]
+
 	return data
 		.filter((repo) =>
 			FEATURED_REPOS.includes(repo.name as (typeof FEATURED_REPOS)[number])
@@ -194,14 +180,6 @@ async function fetchRepositoriesFromGitHub(
 		}))
 }
 
-export function fetchProjectReadme(
-	owner: string,
-	repo: string,
-	githubToken: string
-): Promise<string> {
-	return fetchReadme(owner, repo, githubToken)
-}
-
 // Cloudflare build and runtime secrets are configured independently, so the
 // build machine can be missing `GH_API` (or be rate-limited) even when the
 // deployed Worker has a working secret. When the prerendered routes cannot
@@ -220,29 +198,53 @@ async function fetchProjectsFromSite(): Promise<Repository[]> {
 	}
 }
 
-export function fetchProjects(
-	githubToken: string,
-	options: { fallbackToSite?: boolean } = {}
-): Promise<Repository[]> {
-	const cacheKey = githubToken || "__no_token__"
-	const cached = projectsCache.get(cacheKey)
-	if (cached) return cached
+/** GitHub projects service with per-process memoization of API/README fetches. */
+export class GitHubProjects {
+	private readonly projectsCache = new Map<string, Promise<Repository[]>>()
+	private readonly readmeCache = new Map<string, Promise<string>>()
 
-	const promise = fetchRepositoriesFromGitHub(githubToken).catch(
-		async (error) => {
-			// Do not cache failures, otherwise a transient GitHub error would keep the
-			// projects routes empty for the lifetime of the process.
-			projectsCache.delete(cacheKey)
-			console.error(`Failed to fetch GitHub repositories: ${error}`)
+	async list(
+		githubToken: string,
+		options: { fallbackToSite?: boolean } = {}
+	): Promise<Repository[]> {
+		const cacheKey = githubToken || "__no_token__"
+		const cached = this.projectsCache.get(cacheKey)
+		if (cached) return cached
 
-			if (!options.fallbackToSite) return []
+		const promise = fetchRepositoriesFromGitHub(githubToken).catch(
+			async (error) => {
+				// Do not cache failures, otherwise a transient GitHub error would keep the
+				// projects routes empty for the lifetime of the process.
+				this.projectsCache.delete(cacheKey)
+				console.error(`Failed to fetch GitHub repositories: ${error}`)
 
-			console.warn(
-				`Falling back to ${import.meta.env.SITE}/api/projects.json for the project list.`
-			)
-			return await fetchProjectsFromSite()
-		}
-	)
-	projectsCache.set(cacheKey, promise)
-	return promise
+				if (!options.fallbackToSite) return []
+
+				console.warn(
+					`Falling back to ${import.meta.env.SITE}/api/projects.json for the project list.`
+				)
+				return await fetchProjectsFromSite()
+			}
+		)
+		this.projectsCache.set(cacheKey, promise)
+		return promise
+	}
+
+	async readme(
+		owner: string,
+		repo: string,
+		githubToken: string
+	): Promise<string> {
+		const cacheKey = `${githubToken || "__no_token__"}:${owner}/${repo}`
+		const cached = this.readmeCache.get(cacheKey)
+		if (cached) return cached
+
+		const promise = fetchReadmeMarkdown(owner, repo, githubToken).catch(
+			() => ""
+		)
+		this.readmeCache.set(cacheKey, promise)
+		return promise
+	}
 }
+
+export const projects = new GitHubProjects()

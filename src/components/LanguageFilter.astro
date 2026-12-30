@@ -1,6 +1,6 @@
 ---
+import { ui } from "../lib/presentation.ts"
 import { blogPath, LANGUAGES, type Lang } from "../lib/site.ts"
-import { ui } from "../lib/ui.ts"
 
 interface Props {
 	counts: Record<Lang, number>
@@ -20,14 +20,14 @@ const filterLabel = ui(current ?? "en").blog.filterLabel
 			hreflang={value}
 			aria-current={current === value ? "page" : undefined}
 			class:list={[
-				"btn btn-sm gap-2 font-mono",
+				"btn btn-sm gap-2 rounded-none font-mono",
 				current === value ? "btn-primary" : "btn-ghost"
 			]}
 		>
 			{LABELS[value]}
 			<span
 				class:list={[
-					"badge badge-sm badge-soft",
+					"badge badge-sm badge-soft rounded-none",
 					value === "en" ? "badge-primary" : "badge-secondary"
 				]}
 			>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSitemap } from "../../src/lib/sitemap.ts"
+import { buildSitemap } from "../../src/lib/syndication.ts"
 
 const SITE = "https://example.test"
 

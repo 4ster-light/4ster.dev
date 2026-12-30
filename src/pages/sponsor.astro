@@ -36,39 +36,37 @@ const cryptoAddresses = {
 	<div class="flex flex-col gap-12">
 		<header class="flex flex-col gap-3 border-b border-base-300 pb-8">
 			<p class="eyebrow">Support</p>
-			<h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+			<h1 class="text-3xl font-medium tracking-tight md:text-4xl">
 				Support my work
 			</h1>
-			<p class="max-w-[70ch] text-base-content/70">
+			<p class="text-base-content/70">
 				Everything I publish is free and open source. If it has been useful to
 				you, here are a few ways you can support it.
 			</p>
 		</header>
 
 		<section class="flex flex-col gap-4">
-			<h2 class="text-xl font-semibold tracking-tight">GitHub Sponsors</h2>
+			<h2 class="text-xl font-medium tracking-tight">GitHub Sponsors</h2>
 			<GitHubSponsorCard />
 		</section>
 
 		<section class="flex flex-col gap-4">
-			<h2 class="text-xl font-semibold tracking-tight">
-				Subscribe on Substack
-			</h2>
+			<h2 class="text-xl font-medium tracking-tight">Subscribe on Substack</h2>
 			<div class="flex justify-center overflow-x-auto">
 				<iframe
 					src="https://4sterlight.substack.com/embed"
 					height="320"
 					title="Subscribe to my Substack publication"
-					class="w-full border border-primary/30 rounded-lg"
+					class="w-full border border-primary/30 rounded-none"
 				></iframe>
 			</div>
 		</section>
 
 		<section class="flex flex-col gap-4">
-			<h2 class="text-xl font-semibold tracking-tight">
+			<h2 class="text-xl font-medium tracking-tight">
 				Cryptocurrency donations
 			</h2>
-			<p class="max-w-[70ch] text-base-content/70">
+			<p class="text-base-content/70">
 				You can also send cryptocurrency to any of the following wallet
 				addresses if preferred.
 			</p>
@@ -77,14 +75,14 @@ const cryptoAddresses = {
 					<li class="flex items-center gap-3 font-mono text-sm">
 						<strong class="w-10 text-base-content/70">{coin}</strong>
 						<code
-							class="flex-1 truncate rounded-md border border-base-300 bg-base-200/60 px-2 py-1 text-xs"
+							class="flex-1 truncate rounded-none border border-base-300 bg-base-200/60 px-2 py-1 text-xs"
 							title={address}
 						>
 							{address}
 						</code>
 						<button
 							type="button"
-							class="btn btn-sm btn-outline"
+							class="btn btn-sm btn-outline rounded-none"
 							data-copy-address={address}
 						>
 							Copy

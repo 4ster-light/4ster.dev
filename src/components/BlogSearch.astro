@@ -1,0 +1,534 @@
+---
+import { ui } from "../lib/presentation.ts"
+import type { SearchDocument, TagCount } from "../lib/search.ts"
+import type { Lang } from "../lib/site.ts"
+
+interface Props {
+	lang: Lang
+	tags: TagCount[]
+	documents: SearchDocument[]
+	visibleTagLimit?: number
+}
+
+const { lang, tags, documents, visibleTagLimit = 8 } = Astro.props
+const strings = ui(lang).blog
+const inputId = `blog-search-${lang}`
+const overflowCount = Math.max(0, tags.length - visibleTagLimit)
+const serializedDocuments = JSON.stringify(documents).replaceAll("<", "\\u003c")
+---
+
+<section
+	class="flex flex-col gap-4"
+	data-blog-search
+	data-lang={lang}
+	data-total={String(documents.length)}
+	data-results-template={strings.resultsSummary}
+	data-more-tags-template={strings.moreTags}
+	data-less-tags-label={strings.lessTags}
+>
+	<div
+		class="relative flex items-center border border-base-300 bg-base-100 transition-colors focus-within:border-primary"
+	>
+		<svg
+			class="pointer-events-none absolute left-3 size-4 text-base-content/45"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<circle cx="11" cy="11" r="8"></circle>
+			<path d="m21 21-4.3-4.3"></path>
+		</svg>
+		<label for={inputId} class="sr-only">{strings.searchLabel}</label>
+		<input
+			id={inputId}
+			type="search"
+			name="q"
+			autocomplete="off"
+			spellcheck="false"
+			placeholder={strings.searchPlaceholder}
+			class="w-full bg-transparent py-2.5 pr-12 pl-10 font-mono text-sm text-base-content outline-none placeholder:text-base-content/40"
+			data-search-input
+		>
+		<kbd
+			class="pointer-events-none absolute right-3 hidden border border-base-300 bg-base-200/70 px-1.5 py-0.5 font-mono text-[0.65rem] text-base-content/50 sm:inline-block"
+			aria-hidden="true"
+			data-search-hint
+		>
+			/
+		</kbd>
+		<button
+			type="button"
+			class="btn btn-ghost btn-xs absolute right-2 hidden rounded-none font-mono text-base-content/60 hover:text-base-content"
+			aria-label={strings.clearSearch}
+			data-search-clear
+		>
+			×
+		</button>
+	</div>
+
+	{tags.length > 0 && (
+		<fieldset
+			class="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
+			data-tag-list
+		>
+			<legend class="sr-only">{strings.tagFilterLabel}</legend>
+			{tags.map((tag, index) => {
+				const isOverflow = index >= visibleTagLimit
+				return (
+					<button
+						type="button"
+						class:list={[
+							"btn btn-xs btn-ghost h-auto min-h-7 gap-1.5 rounded-none border border-base-300 px-2.5 py-1 font-mono text-xs text-base-content/75 transition-colors hover:border-primary/40 hover:text-base-content",
+							isOverflow && "hidden"
+						]}
+						data-tag-button
+						data-tag-key={tag.key}
+						data-tag-label={tag.label}
+						data-tag-overflow={isOverflow ? "true" : undefined}
+						aria-pressed="false"
+					>
+						<span>#{tag.label}</span>
+						<span class="badge badge-xs badge-soft rounded-none font-mono text-[0.65rem]">
+							{tag.count}
+						</span>
+					</button>
+				)
+			})}
+			{overflowCount > 0 && (
+				<button
+					type="button"
+					class="btn btn-xs btn-ghost h-auto min-h-7 rounded-none px-2 py-1 font-mono text-xs text-primary hover:bg-primary/10"
+					aria-expanded="false"
+					data-tags-toggle
+				>
+					{strings.moreTags.replace("{count}", String(overflowCount))}
+				</button>
+			)}
+		</fieldset>
+	)}
+
+	<div
+		class="hidden flex-wrap items-center justify-between gap-2 font-mono text-xs text-base-content/60"
+		data-search-meta
+	>
+		<p aria-live="polite" data-search-status></p>
+		<button
+			type="button"
+			class="link link-hover link-primary"
+			data-search-reset
+		>
+			{strings.resetFilters}
+		</button>
+	</div>
+
+	<script
+		type="application/json"
+		data-search-documents
+		set:html={serializedDocuments}
+	/>
+</section>
+
+<script>
+import {
+	highlightSegments,
+	normalizeText,
+	type SearchDocument,
+	searchDocuments,
+	tokenizeQuery
+} from "../lib/search.ts"
+
+interface CardBinding {
+	element: HTMLElement
+	slug: string
+	titleEl: HTMLElement | null
+	titleText: string
+	descriptionEl: HTMLElement | null
+	descriptionText: string
+	tags: Array<{
+		element: HTMLElement
+		key: string
+		label: string
+		overflow: boolean
+	}>
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) return false
+	const tag = target.tagName
+	return (
+		tag === "INPUT" ||
+		tag === "TEXTAREA" ||
+		tag === "SELECT" ||
+		target.isContentEditable
+	)
+}
+
+function renderHighlightedText(
+	element: HTMLElement | null,
+	originalText: string,
+	tokens: readonly string[]
+) {
+	if (!element) return
+	if (tokens.length === 0) {
+		element.textContent = originalText
+		return
+	}
+
+	const segments = highlightSegments(originalText, tokens)
+	const fragment = document.createDocumentFragment()
+	for (const segment of segments) {
+		if (segment.matched) {
+			const mark = document.createElement("mark")
+			mark.className = "search-highlight"
+			mark.textContent = segment.text
+			fragment.appendChild(mark)
+		} else {
+			fragment.appendChild(document.createTextNode(segment.text))
+		}
+	}
+	element.replaceChildren(fragment)
+}
+
+const initializeBlogSearch = () => {
+	const roots = document.querySelectorAll<HTMLElement>(
+		"[data-blog-search]:not([data-initialized])"
+	)
+
+	for (const root of roots) {
+		root.dataset.initialized = "true"
+
+		const input = root.querySelector<HTMLInputElement>("[data-search-input]")
+		const clearButton = root.querySelector<HTMLButtonElement>(
+			"[data-search-clear]"
+		)
+		const hint = root.querySelector<HTMLElement>("[data-search-hint]")
+		const meta = root.querySelector<HTMLElement>("[data-search-meta]")
+		const status = root.querySelector<HTMLElement>("[data-search-status]")
+		const tagsToggle =
+			root.querySelector<HTMLButtonElement>("[data-tags-toggle]")
+		const docsScript = root.querySelector<HTMLScriptElement>(
+			"[data-search-documents]"
+		)
+		const postsContainer =
+			document.querySelector<HTMLElement>("[data-blog-posts]")
+		const emptyState = document.querySelector<HTMLElement>("[data-blog-empty]")
+		if (
+			!input ||
+			!clearButton ||
+			!meta ||
+			!status ||
+			!docsScript ||
+			!postsContainer
+		) {
+			continue
+		}
+
+		let documents: SearchDocument[] = []
+		try {
+			documents = JSON.parse(docsScript.textContent ?? "[]") as SearchDocument[]
+		} catch {
+			documents = []
+		}
+
+		const total = Number.parseInt(
+			root.dataset.total ?? String(documents.length),
+			10
+		)
+		const resultsTemplate =
+			root.dataset.resultsTemplate ?? "Showing {shown} of {total} posts"
+		const moreTagsTemplate = root.dataset.moreTagsTemplate ?? "+{count} more"
+		const lessTagsLabel = root.dataset.lessTagsLabel ?? "Show less"
+
+		const initialCards: CardBinding[] = []
+		const cardBySlug = new Map<string, CardBinding>()
+
+		for (const element of postsContainer.querySelectorAll<HTMLElement>(
+			"[data-post-card]"
+		)) {
+			const slug = element.dataset.slug
+			if (!slug) continue
+			const titleEl = element.querySelector<HTMLElement>("[data-post-title]")
+			const descriptionEl = element.querySelector<HTMLElement>(
+				"[data-post-description]"
+			)
+			const tags = Array.from(
+				element.querySelectorAll<HTMLElement>("[data-card-tag]")
+			).map((tagEl) => ({
+				element: tagEl,
+				key: tagEl.dataset.tagKey ?? "",
+				label: (tagEl.textContent ?? "").trim(),
+				overflow: tagEl.dataset.cardTagOverflow === "true"
+			}))
+
+			const binding: CardBinding = {
+				element,
+				slug,
+				titleEl,
+				titleText: (titleEl?.textContent ?? "").trim(),
+				descriptionEl,
+				descriptionText: (descriptionEl?.textContent ?? "").trim(),
+				tags
+			}
+			initialCards.push(binding)
+			cardBySlug.set(slug, binding)
+		}
+
+		const tagButtons = Array.from(
+			root.querySelectorAll<HTMLButtonElement>("[data-tag-button]")
+		)
+		const labelByKey = new Map<string, string>()
+		for (const button of tagButtons) {
+			const key = button.dataset.tagKey
+			const label = button.dataset.tagLabel
+			if (key && label) labelByKey.set(key, label)
+		}
+
+		const selectedTags = new Map<string, string>()
+		let tagsExpanded = false
+
+		const updateTagButtons = () => {
+			let hiddenOverflowCount = 0
+
+			for (const button of tagButtons) {
+				const key = button.dataset.tagKey ?? ""
+				const active = selectedTags.has(key)
+				const isOverflow = button.dataset.tagOverflow === "true"
+				const shouldHide = isOverflow && !tagsExpanded && !active
+
+				if (shouldHide) hiddenOverflowCount += 1
+
+				button.hidden = shouldHide
+				button.classList.toggle("hidden", shouldHide)
+				button.setAttribute("aria-pressed", String(active))
+				button.classList.toggle("btn-primary", active)
+				button.classList.toggle("border-primary", active)
+				button.classList.toggle("btn-ghost", !active)
+				button.classList.toggle("border-base-300", !active)
+				button.classList.toggle("text-base-content/75", !active)
+			}
+
+			if (tagsToggle) {
+				const showToggle = tagsExpanded || hiddenOverflowCount > 0
+				tagsToggle.hidden = !showToggle
+				tagsToggle.classList.toggle("hidden", !showToggle)
+				tagsToggle.setAttribute("aria-expanded", String(tagsExpanded))
+				tagsToggle.textContent = tagsExpanded
+					? lessTagsLabel
+					: moreTagsTemplate.replace("{count}", String(hiddenOverflowCount))
+			}
+		}
+
+		const updateInputControls = () => {
+			const hasValue = input.value.length > 0
+			clearButton.classList.toggle("hidden", !hasValue)
+			if (hint) {
+				hint.classList.toggle("sm:inline-block", !hasValue)
+			}
+		}
+
+		const syncUrl = () => {
+			const url = new URL(window.location.href)
+			url.searchParams.delete("q")
+			url.searchParams.delete("tag")
+
+			const trimmed = input.value.trim()
+			if (trimmed) url.searchParams.set("q", trimmed)
+
+			for (const [key, rawLabel] of selectedTags) {
+				url.searchParams.append("tag", labelByKey.get(key) ?? rawLabel)
+			}
+
+			if (url.search !== window.location.search) {
+				window.history.replaceState(
+					window.history.state,
+					"",
+					`${url.pathname}${url.search}${url.hash}`
+				)
+			}
+		}
+
+		const updateCardHighlights = (
+			binding: CardBinding,
+			tokens: readonly string[]
+		) => {
+			renderHighlightedText(binding.titleEl, binding.titleText, tokens)
+			renderHighlightedText(
+				binding.descriptionEl,
+				binding.descriptionText,
+				tokens
+			)
+
+			for (const tag of binding.tags) {
+				const isSelected = selectedTags.has(tag.key)
+				const isKeywordMatched =
+					tokens.length > 0 && tokens.some((token) => tag.key.includes(token))
+				const highlighted = isSelected || isKeywordMatched
+
+				renderHighlightedText(tag.element, tag.label, tokens)
+
+				tag.element.classList.toggle("bg-primary/15", highlighted)
+				tag.element.classList.toggle("text-primary", highlighted)
+				tag.element.classList.toggle("border-primary/40", highlighted)
+				tag.element.classList.toggle("text-base-content/60", !highlighted)
+				tag.element.classList.toggle("border-transparent", !highlighted)
+				tag.element.dataset.tagHighlighted = highlighted ? "true" : "false"
+
+				if (tag.overflow) {
+					tag.element.classList.toggle("hidden", !highlighted)
+				}
+			}
+		}
+
+		const runFilter = (updateHistory = true) => {
+			const query = input.value.trim()
+			const tokens = tokenizeQuery(query)
+			const activeTags = [...selectedTags.keys()]
+			const isFiltered = tokens.length > 0 || activeTags.length > 0
+
+			updateInputControls()
+			updateTagButtons()
+			if (updateHistory) syncUrl()
+
+			const matches = searchDocuments(documents, {
+				query,
+				tags: activeTags
+			})
+			const matchingSlugs = matches.map((doc) => doc.slug)
+			const visible = new Set(matchingSlugs)
+
+			for (const slug of matchingSlugs) {
+				const binding = cardBySlug.get(slug)
+				if (!binding) continue
+				binding.element.hidden = false
+				binding.element.classList.remove("hidden")
+				updateCardHighlights(binding, tokens)
+				postsContainer.appendChild(binding.element)
+			}
+
+			for (const binding of initialCards) {
+				if (!visible.has(binding.slug)) {
+					binding.element.hidden = true
+					binding.element.classList.add("hidden")
+				}
+			}
+
+			const hasMatches = matchingSlugs.length > 0
+			postsContainer.hidden = total > 0 && !hasMatches
+			postsContainer.classList.toggle("hidden", total > 0 && !hasMatches)
+
+			if (emptyState) {
+				const showEmpty = total > 0 && isFiltered && !hasMatches
+				emptyState.hidden = !showEmpty
+				emptyState.classList.toggle("hidden", !showEmpty)
+				emptyState.classList.toggle("flex", showEmpty)
+			}
+
+			meta.classList.toggle("hidden", !isFiltered)
+			meta.classList.toggle("flex", isFiltered)
+			status.textContent = isFiltered
+				? resultsTemplate
+						.replace("{shown}", String(matchingSlugs.length))
+						.replace("{total}", String(total))
+				: ""
+		}
+
+		const resetAll = () => {
+			input.value = ""
+			selectedTags.clear()
+			runFilter(true)
+			input.focus()
+		}
+
+		input.addEventListener("input", () => {
+			runFilter(true)
+		})
+
+		input.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape") return
+			if (input.value) {
+				event.preventDefault()
+				input.value = ""
+				runFilter(true)
+			} else {
+				input.blur()
+			}
+		})
+
+		clearButton.addEventListener("click", () => {
+			input.value = ""
+			runFilter(true)
+			input.focus()
+		})
+
+		for (const button of tagButtons) {
+			button.addEventListener("click", () => {
+				const key = button.dataset.tagKey ?? ""
+				const label = button.dataset.tagLabel ?? key
+				if (!key) return
+				if (selectedTags.has(key)) {
+					selectedTags.delete(key)
+				} else {
+					selectedTags.set(key, label)
+				}
+				runFilter(true)
+			})
+		}
+
+		tagsToggle?.addEventListener("click", () => {
+			tagsExpanded = !tagsExpanded
+			updateTagButtons()
+		})
+
+		for (const resetButton of document.querySelectorAll<HTMLButtonElement>(
+			"[data-search-reset]"
+		)) {
+			if (resetButton.dataset.bound === "true") continue
+			resetButton.dataset.bound = "true"
+			resetButton.addEventListener("click", resetAll)
+		}
+
+		const params = new URLSearchParams(window.location.search)
+		const initialQuery = params.get("q") ?? ""
+		const initialTags = params.getAll("tag")
+
+		if (initialQuery) input.value = initialQuery
+		for (const rawTag of initialTags) {
+			const trimmed = rawTag.trim()
+			const key = normalizeText(trimmed)
+			if (!key) continue
+			selectedTags.set(key, labelByKey.get(key) ?? trimmed)
+		}
+
+		if (initialQuery || selectedTags.size > 0) {
+			runFilter(false)
+		} else {
+			updateInputControls()
+			updateTagButtons()
+		}
+	}
+}
+
+document.addEventListener("keydown", (event) => {
+	if (
+		event.key !== "/" ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.altKey ||
+		isEditableTarget(event.target)
+	) {
+		return
+	}
+
+	const input = document.querySelector<HTMLInputElement>("[data-search-input]")
+	if (!input) return
+	event.preventDefault()
+	input.focus()
+})
+
+document.addEventListener("astro:page-load", initializeBlogSearch)
+initializeBlogSearch()
+</script>

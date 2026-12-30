@@ -63,7 +63,7 @@ const featured = FEATURED_REPOS
 			class="flex flex-col items-start gap-6 sm:flex-row sm:items-center"
 		>
 			<picture
-				class="block size-28 shrink-0 overflow-hidden rounded-2xl ring-2 ring-primary/30 ring-offset-2 ring-offset-base-100"
+				class="block size-28 shrink-0 overflow-hidden rounded-none ring-2 ring-primary/30 ring-offset-2 ring-offset-base-100"
 			>
 				<source srcset="/pfp-320.webp" type="image/webp">
 				<img
@@ -80,7 +80,7 @@ const featured = FEATURED_REPOS
 			<div class="flex flex-col gap-4">
 				<div>
 					<p class="eyebrow">Open source developer</p>
-					<h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+					<h1 class="mt-2 text-3xl font-medium tracking-tight sm:text-4xl">
 						David Vivar Bogónez{" "}
 						<span class="text-base-content/40">/ Aster</span>
 					</h1>
@@ -95,7 +95,7 @@ const featured = FEATURED_REPOS
 						href={site.github}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="btn btn-sm btn-outline gap-2"
+						class="btn btn-sm btn-outline gap-2 rounded-none"
 					>
 						<svg
 							class="size-4"
@@ -113,7 +113,7 @@ const featured = FEATURED_REPOS
 						href={site.linkedin}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="btn btn-sm btn-outline gap-2"
+						class="btn btn-sm btn-outline gap-2 rounded-none"
 					>
 						<svg
 							class="size-4"
@@ -131,7 +131,7 @@ const featured = FEATURED_REPOS
 						href={site.bio}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="btn btn-sm btn-outline gap-2"
+						class="btn btn-sm btn-outline gap-2 rounded-none"
 					>
 						<svg
 							class="size-4"
@@ -153,21 +153,23 @@ const featured = FEATURED_REPOS
 						Linktree
 					</a>
 					<CvMenu variant="button" />
-					<a href={site.projects} class="btn btn-sm btn-primary gap-2">
+					<a
+						href={site.projects}
+						class="btn btn-sm btn-primary gap-2 rounded-none"
+					>
 						Projects
 					</a>
 				</div>
 			</div>
 		</section>
 
-		<section class="max-w-[70ch]">
+		<section>
 			<p class="text-base text-base-content/80 leading-relaxed md:text-lg">
 				Hi, I am{" "}
-				<strong class="font-semibold text-base-content"
-					>David Vivar Bogónez</strong
-				>, a Spanish open source developer most known as{" "}
-				<strong class="font-semibold text-base-content">Aster</strong>, and a
-				computer engineering undergraduate at{" "}
+				<strong class="text-base-content">David Vivar Bogónez</strong>, a
+				Spanish open source developer most known as{" "}
+				<strong class="text-base-content">Aster</strong>, and a computer
+				engineering undergraduate at{" "}
 				<a
 					href={site.uni}
 					target="_blank"
@@ -184,7 +186,7 @@ const featured = FEATURED_REPOS
 
 		<section class="flex flex-col gap-5">
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<h2 class="text-2xl font-bold tracking-tight">Selected work</h2>
+				<h2 class="text-2xl font-medium tracking-tight">Selected work</h2>
 				<a
 					href={site.projects}
 					class="link link-hover link-primary font-mono text-xs"
@@ -192,7 +194,7 @@ const featured = FEATURED_REPOS
 					All projects →
 				</a>
 			</div>
-			<p class="max-w-[70ch] text-base-content/70">
+			<p class="text-base-content/70">
 				I maintain a handful of open source projects. The most significant ones
 				are pinned on my{" "}
 				<a
@@ -217,7 +219,7 @@ const featured = FEATURED_REPOS
 					<li>
 						<a
 							href={`/projects/${name}`}
-							class="badge badge-lg badge-ghost font-mono transition-colors hover:border-primary/40 hover:text-primary"
+							class="badge badge-lg badge-ghost rounded-none font-mono transition-colors hover:border-primary/40 hover:text-primary"
 						>
 							{name}
 						</a>
@@ -228,7 +230,7 @@ const featured = FEATURED_REPOS
 
 		<section class="flex flex-col gap-6">
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<h2 class="text-2xl font-bold tracking-tight">Recent writing</h2>
+				<h2 class="text-2xl font-medium tracking-tight">Recent writing</h2>
 				<a
 					href={blogPath("en")}
 					class="link link-hover link-primary font-mono text-xs"
@@ -239,11 +241,15 @@ const featured = FEATURED_REPOS
 
 			<LanguageFilter counts={{ en: enPosts.length, es: esPosts.length }} />
 
-			<section class="masonry">
-				{recent.map((post) => <PostMeta post={toCard(post)} />)}
-			</section>
+			<ol class="flex flex-col gap-8">
+				{recent.map((post) => (
+					<li>
+						<PostMeta post={toCard(post)} />
+					</li>
+				))}
+			</ol>
 
-			<p class="max-w-[70ch] text-sm text-base-content/60">
+			<p class="text-sm text-base-content/60">
 				You can find more posts (some not published here) on my{" "}
 				<a
 					href={site.substack}

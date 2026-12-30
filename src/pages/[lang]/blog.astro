@@ -1,10 +1,13 @@
 ---
 import { getCollection } from "astro:content"
 import type { GetStaticPaths } from "astro"
+import BlogSearch from "../../components/BlogSearch.astro"
 import LanguageFilter from "../../components/LanguageFilter.astro"
 import PostMeta from "../../components/PostMeta.astro"
 import BaseLayout from "../../layouts/BaseLayout.astro"
 import { publishedPosts } from "../../lib/posts.ts"
+import { ui } from "../../lib/presentation.ts"
+import { extractTagCounts, toSearchDocument } from "../../lib/search.ts"
 import site, {
 	blogPath,
 	LANGUAGES,
@@ -12,7 +15,6 @@ import site, {
 	OG_LOCALE,
 	otherLanguage
 } from "../../lib/site.ts"
-import { ui } from "../../lib/ui.ts"
 
 export const prerender = true
 
@@ -25,6 +27,8 @@ const posts = publishedPosts(await getCollection("posts"))
 const postsIn = (value: Lang) =>
 	posts.filter((post) => post.data.lang === value)
 const mine = postsIn(lang)
+const tags = extractTagCounts(mine)
+const searchDocuments = mine.map(toSearchDocument)
 const counts = { en: postsIn("en").length, es: postsIn("es").length }
 
 const toCard = (post: (typeof posts)[number]) => ({
@@ -88,23 +92,48 @@ const breadcrumbHome = lang === "es" ? "Inicio" : "Home"
 	<div class="flex flex-col gap-10">
 		<header class="flex flex-col gap-3 border-b border-base-300 pb-8">
 			<p class="eyebrow">{strings.blog.eyebrow}</p>
-			<h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+			<h1 class="text-3xl font-medium tracking-tight md:text-4xl">
 				{strings.blog.title}
 			</h1>
-			<p class="max-w-[70ch] text-base-content/70">
+			<p class="text-base-content/70">
 				{strings.blog.description}
 			</p>
 		</header>
 
 		<LanguageFilter {counts} current={lang} />
 
-		<section class="masonry">
-			{mine.length > 0 ? (
-				mine.map((post) => <PostMeta post={toCard(post)} headingLevel={2} />)
-			) : (
-				<p class="text-base-content/60">{strings.blog.empty}</p>
-			)}
-		</section>
+		{mine.length > 0 && (
+			<BlogSearch {lang} {tags} documents={searchDocuments} />
+		)}
+
+		{mine.length > 0 ? (
+			<ol class="flex flex-col gap-8" data-blog-posts>
+				{mine.map((post) => (
+					<li data-post-card data-slug={post.id}>
+						<PostMeta post={toCard(post)} headingLevel={2} />
+					</li>
+				))}
+			</ol>
+		) : (
+			<p class="text-base-content/60">{strings.blog.empty}</p>
+		)}
+
+		{mine.length > 0 && (
+			<div
+				class="hidden flex-col items-start gap-3 border border-dashed border-base-300 p-8"
+				data-blog-empty
+				hidden
+			>
+				<p class="text-sm text-base-content/70">{strings.blog.noResults}</p>
+				<button
+					type="button"
+					class="btn btn-sm btn-outline rounded-none font-mono"
+					data-search-reset
+				>
+					{strings.blog.resetFilters}
+				</button>
+			</div>
+		)}
 
 		<p class="font-mono text-xs text-base-content/50">
 			<a href={blogPath(otherLanguage(lang))} class="link link-hover">
