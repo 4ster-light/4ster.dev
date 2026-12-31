@@ -13,11 +13,12 @@ import { themeTokens } from "./targets.mjs"
 const here = path.join(import.meta.dirname, "..")
 const root = PROJECT_ROOT
 
-// Four-point sparkle. Drawn as a path so it never depends on a fonts fallback
-// (the old banners used U+2726, which rendered as tofu in headless browsers).
+// Shadowed white star (U+2730, ✰), extracted from Noto Sans Symbols 2 so it
+// matches the website's ✰λster✰ wordmark without relying on a system fallback
+// font (which can render as tofu in headless browsers or standalone SVGs).
 const SPARKLE_PATH =
-	"M12 0c.86 6.53 4.61 10.28 11.14 11.14C16.61 12 12.86 15.75 12 22.28 11.14 15.75 7.39 12 .86 11.14 7.39 10.28 11.14 6.53 12 0Z"
-const SPARKLE_VIEWBOX = "0 0 24 24"
+	"M242 720 L124 690 L214 426 L0 284 L262 284 L356 0 L464 32 L548 284 L742 284 L812 304 L606 454 L688 694 L576 690 L426 578 Z M178 634 L366 494 L554 634 L478 420 L652 308 L442 308 L366 56 L288 308 L80 308 L254 420 Z"
+const SPARKLE_VIEWBOX = "0 0 812 720"
 
 export const sparkleSvg = () =>
 	`<svg class="sparkle" data-svg="path" data-viewbox="${SPARKLE_VIEWBOX}" viewBox="${SPARKLE_VIEWBOX}" aria-hidden="true"><path d="${SPARKLE_PATH}" fill="currentColor" /></svg>`

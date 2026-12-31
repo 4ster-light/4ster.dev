@@ -185,11 +185,14 @@ export const sceneToSvg = ({ scene, target, theme, config, fonts }) => {
 	}
 
 	const pathMarkup = (item) => {
-		const scale = item.w / (item.viewBox?.[2] || 24)
+		const [vx = 0, vy = 0, vw = 24, vh = 24] = item.viewBox ?? [0, 0, 24, 24]
+		const scale = Math.min(item.w / vw, item.h / vh)
+		const ox = item.x + (item.w - vw * scale) / 2 - vx * scale
+		const oy = item.y + (item.h - vh * scale) / 2 - vy * scale
 		const fill = splitColor(item.fill)
 		const attributes = [
 			`d="${escapeXml(item.d)}"`,
-			`transform="translate(${num(item.x)} ${num(item.y)}) scale(${num(scale)})"`,
+			`transform="translate(${num(ox)} ${num(oy)}) scale(${num(scale)})"`,
 			`fill="${fill.color}"`
 		]
 		if (fill.opacity < 1) attributes.push(`fill-opacity="${num(fill.opacity)}"`)

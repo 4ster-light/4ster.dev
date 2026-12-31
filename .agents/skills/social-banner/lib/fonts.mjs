@@ -15,6 +15,9 @@ const LATIN =
 const LATIN_EXT =
 	"U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF"
 
+const GREEK =
+	"U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF"
+
 const SYMBOLS = "U+2000-2001, U+2004-2008, U+200A, U+23B8-23BD, U+2500-259F"
 
 export const FONTS = [
@@ -47,11 +50,29 @@ export const FONTS = [
 	},
 	{
 		family: "Banner Sans",
-		weight: "700",
+		weight: "400",
 		style: "normal",
-		file: "public/fonts/Inter-Bold.ttf",
-		format: "truetype",
-		mime: "font/ttf"
+		file: "public/fonts/FiraSans-Regular-latin.woff2",
+		format: "woff2",
+		mime: "font/woff2"
+	},
+	{
+		family: "Banner Sans",
+		weight: "500",
+		style: "normal",
+		file: "public/fonts/FiraSans-Medium-latin.woff2",
+		format: "woff2",
+		mime: "font/woff2",
+		unicodeRange: LATIN
+	},
+	{
+		family: "Banner Sans",
+		weight: "500",
+		style: "normal",
+		file: "public/fonts/FiraSans-Medium-greek.woff2",
+		format: "woff2",
+		mime: "font/woff2",
+		unicodeRange: GREEK
 	}
 ]
 

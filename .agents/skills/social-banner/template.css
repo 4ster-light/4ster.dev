@@ -137,25 +137,25 @@ body {
 .name-row {
 	display: flex;
 	align-items: center;
-	gap: calc(var(--u) * 2.3);
+	gap: calc(var(--u) * 1.1);
 }
 
 .name {
-	font-family: "Banner Sans", Inter, "DejaVu Sans", sans-serif;
-	font-weight: 700;
+	font-family: "Banner Sans", "Fira Sans", "DejaVu Sans", sans-serif;
+	font-weight: 500;
 	font-size: calc(var(--u) * var(--name-scale));
 	line-height: 1;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.025em;
 	color: var(--accent);
 	white-space: nowrap;
 }
 
 .sparkle {
 	flex: none;
-	width: calc(var(--u) * 8);
-	height: calc(var(--u) * 8);
-	color: var(--accent-bright);
-	opacity: 0.92;
+	height: calc(var(--u) * var(--name-scale) * 0.68);
+	width: calc(var(--u) * var(--name-scale) * 0.68 * 812 / 720);
+	color: var(--accent);
+	transform: translateY(calc(var(--u) * var(--name-scale) * -0.05));
 }
 
 .sparkle path {
@@ -164,6 +164,8 @@ body {
 
 .fullname {
 	margin: calc(var(--u) * 1.5) 0 0;
+	font-family: "Banner Sans", "Fira Sans", "DejaVu Sans", sans-serif;
+	font-weight: 400;
 	font-size: calc(var(--u) * 4.4);
 	line-height: 1.3;
 	color: var(--muted);

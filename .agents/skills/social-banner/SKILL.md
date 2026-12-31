@@ -130,8 +130,8 @@ with the canvas height, but more rows crowd the 396 px tall LinkedIn cover.
    (with font metrics) and inline SVG paths. `lib/svg.mjs` converts that to SVG
    and draws the decorative grid, glow and top accent from the shared numbers.
    That is why the SVG and PNG layouts match — there is no second layout pass.
-4. Fonts are bundled from `public/fonts` (Fira Code woff2 subsets with their
-   unicode ranges, Inter Bold). The PNG uses `file://` `@font-face` URLs; the
+4. Fonts are bundled from `public/fonts` (Fira Code and Fira Sans woff2 subsets
+   with their unicode ranges). The PNG uses `file://` `@font-face` URLs; the
    SVG embeds the same files as base64 so it stays standalone and renders
    identically elsewhere.
 5. Targets with `publish` copy one rendered PNG into the site tree (the OG card
@@ -142,9 +142,10 @@ with the canvas height, but more rows crowd the 396 px tall LinkedIn cover.
    up as `safe-zone warnings` in the build log — treat them as errors. The
    same module renders the `<view>-<id>.png` mock-ups.
 
-The name sparkles are real inline `<svg>` paths, not `U+2726` (the old banners
-relied on a fallback font and could show tofu). Keep it that way: any new glyph
-must be covered by a bundled font, or drawn as a path.
+The name star glyphs (`✰`, U+2730, extracted from Noto Sans Symbols 2) are
+real inline `<svg>` paths rather than raw text, so they never rely on a
+fallback font or show tofu in headless browsers or standalone SVGs. Keep it
+that way: any new glyph must be covered by a bundled font, or drawn as a path.
 
 The wordmark is a flat accent colour (no gradient / `background-clip: text`);
 the eyebrow is semibold (`600`) so `OPEN SOURCE DEVELOPER` survives small
