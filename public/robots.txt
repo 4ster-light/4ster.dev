@@ -1,4 +1,48 @@
+# Content Signals Policy (https://contentsignals.org/)
+# Search indexing and live AI retrieval are welcome; AI model training is not.
 User-agent: *
-Disallow:
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Disallow: /keystatic
+Disallow: /api/
+
+# Dedicated AI model training crawlers
+User-agent: AI2Bot
+User-agent: Ai2Bot-Dolma
+User-agent: Amazonbot
+User-agent: anthropic-ai
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: CCBot
+User-agent: ClaudeBot
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: Diffbot
+User-agent: FacebookBot
+User-agent: Google-Extended
+User-agent: GPTBot
+User-agent: ImagesiftBot
+User-agent: img2dataset
+User-agent: Kangaroo Bot
+User-agent: Meta-ExternalAgent
+User-agent: Omgili
+User-agent: Omgilibot
+User-agent: PanguBot
+User-agent: PetalBot
+User-agent: Timpibot
+User-agent: Webz.io
+Disallow: /
+
+# Bulk scraping tools and commercial SEO/data-broker crawlers
+User-agent: AhrefsBot
+User-agent: BLEXBot
+User-agent: DataForSeoBot
+User-agent: DotBot
+User-agent: HTTrack
+User-agent: MJ12bot
+User-agent: Scrapy
+User-agent: SeekportBot
+User-agent: SemrushBot
+User-agent: Sogou
+Disallow: /
 
 Sitemap: https://4ster.dev/sitemap.xml

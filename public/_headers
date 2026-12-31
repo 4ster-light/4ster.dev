@@ -1,0 +1,9 @@
+/*
+  TDM-Reservation: 1
+  TDM-Policy: https://4ster.dev/license
+
+/uploads/*
+  X-Robots-Tag: noai, noimageai
+
+/cv/*
+  X-Robots-Tag: noai, noimageai

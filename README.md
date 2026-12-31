@@ -223,4 +223,8 @@ CI/CD handles automatic deployments on push to main.
 - **Site content** (blog posts, `src/content/posts/*`, in both English and Spanish):
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See
   <https://4ster.dev/license> for details.
+  - **AI training & TDM reservation**: Under CC BY-NC-SA 4.0 NonCommercial terms and Article 4(3)
+    of EU Directive 2019/790 (DSM Directive), text and data mining (TDM) rights are expressly
+    reserved; automated scraping or ingestion of `src/content/posts/*` for commercial AI model
+    training or dataset creation is not permitted.
 - **Source code** (everything else in this repository): Apache 2.0, see `LICENSE`.

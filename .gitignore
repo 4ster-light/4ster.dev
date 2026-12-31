@@ -6,6 +6,7 @@ playwright-report
 test-results
 .*
 !public/.assetsignore
+!public/.well-known/
 !src/assets/uploads/.gitkeep
 !.github/
 !.agents/
