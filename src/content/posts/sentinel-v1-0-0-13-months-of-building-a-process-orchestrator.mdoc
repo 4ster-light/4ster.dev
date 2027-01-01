@@ -1,9 +1,8 @@
 ---
 title: 'Sentinel v1.0.0: 13 Months of Building a Process Orchestrator'
 description: >-
-  Notes on taking a Linux process manager from prototype to v1.0.0, covering
-  file locking, cgroups v2, multi-distro packaging, and the unglamorous 70% of
-  shipping software
+  Architecture notes, Linux process edge cases, a 10,500-line scope cut,
+  mutation testing, and multi-channel packaging from taking Sentinel to v1.0.0
 date: 2026-12-29
 lang: en
 tags:
@@ -15,133 +14,291 @@ tags:
   - developer-experience
 is-preview: true
 ---
-![](/uploads/sentinel-v1-0-0-13-months-of-building-a-process-orchestrator/image.png)
+![Sentinel 1.0 documentation site](/uploads/sentinel-v1-0-0-13-months-of-building-a-process-orchestrator/image.png)
 
-> **Working title:** *13 Months to v1.0.0: Building and Shipping Sentinel*
-> 
-> **Working description:** *Architecture notes and release lessons from writing a lightweight Linux process orchestrator—from advisory locks and `cgroups v2` to PyPI, Nix, and Fedora COPR.*
+On December 6, 2025, I pushed the initial commit of **Sentinel**, a lightweight, language-agnostic local process runner written in Python. Thirteen months and 305 commits later, on December 27, 2026, I tagged **v1.0.0** after 19 git tags in total. I built it alongside my second year of Computer Engineering because I wanted to take a project past the prototype stage and deal with process groups, PID reuse, concurrent state writes, mutation testing, and real package distribution across PyPI, Nix, Fedora COPR, and GitHub Releases.
 
-Writing a working prototype of a process manager took a few weeks. Getting it to `v1.0.0` took 13 months and roughly 15 releases.
+There is also an unexpected turn near the end of that timeline. By `v0.3.4` in early December 2026, Sentinel had grown a FastAPI web dashboard, a Prometheus metrics server, SSH remote management, Docker and Podman wrappers, `cgroups v2` resource limits, HTTP/TCP health checks, and CPU/memory cluster autoscaling. Right before `v1.0.0`, I deleted more than 10,500 lines of that code in a single branch and narrowed the project down to what it actually does best.
 
-I just tagged **Sentinel v1.0.0**—a lightweight, language-agnostic process orchestrator written in Python. I built it alongside my second year of Computer Engineering, mostly because I wanted to see what happens *after* a project compiles and runs on `localhost`: when you have to care about Linux process lifecycles, concurrent state, real packaging channels, and not breaking users between releases.
+Here is what a typical local session with `v1.0.0` looks like:
 
-[EMBED: 15-second terminal recording via VHS or asciinema showing `sentinel up`, `sentinel list`, and the web dashboard]
+```bash
+# Start a multi-service stack from sentinel.toml
+sentinel up
 
-Here is a look at the architectural choices that actually mattered, the places where the operating system pushed back, and the release engineering that took up most of the year.
+# Inspect recorded processes without mutating state
+sentinel list
+sentinel status api
 
-## Why Build This (and Why Python?)
+# Watch live CPU, memory, and group status in the terminal
+sentinel dash --once
 
-Most process managers sit at one of two extremes: either they are tied to a specific language ecosystem (like PM2 for Node), or they pull in heavyweight infrastructure when all you want is to supervise a handful of local or clustered services, enforce resource limits, and inspect them cleanly. Sentinel is meant to live in that middle ground—language-agnostic, light on dependencies, and usable both as a CLI and with a background daemon.
+# Hand a service off to systemd when it needs to survive reboots
+sentinel unit systemd api
+```
 
-The obvious question any systems engineer asks next is: **why write a process orchestrator in Python instead of Go or Rust?**
+What follows is a technical walkthrough of the design decisions that survived to `v1.0.0`, the Linux edge cases that broke my early assumptions, why I cut half the codebase right before release, and the packaging snags that ate most of the final stretch.
 
-Fair question. If I were optimizing for a single static binary and minimal idle RAM above all else, Go or Rust would be the obvious pick. I chose Python for two pragmatic reasons:
+## Why Build This (and Why Python 3.14?)
 
-1. **Iteration speed on design, not syntax.** Over 15 versions, the hardest problems weren't CPU-bound—they were state transitions, orchestration semantics, and Linux interfaces. Python let me reshape architectures in an afternoon instead of fighting boilerplate while the design was still moving.
-1. **Linux primitives don't care what language calls them.** File locking, `/proc` inspection, `cgroups v2` pseudo-files, and POSIX signals are OS interfaces. Writing against them in Python forces you to understand the underlying kernel behavior directly rather than leaning on a framework.
+Most tools for running background processes sit at opposite ends of a spectrum. Some are tied to one language ecosystem, like PM2 for Node. Others expect containers, root privileges, or full system service files just to run a local database alongside a worker process.
 
-[EMBED: High-level architecture diagram — CLI -> Advisory Lock / Atomic `state.json` <-> Daemon -> Managed Processes (`cgroups v2`, Docker/Podman wrappers, autoscaler)]
+Sentinel sits in the local workflow between a plain terminal tab and `systemd`. You point it at any command on your current host, give it a name or declare a stack in `sentinel.toml`, and inspect rotated stdout and stderr logs. Groups share environment variables, explicit clusters scale up or down manually, and when a service stops being temporary and needs boot persistence or resource isolation, Sentinel generates a `systemd` user unit so you can hand it off cleanly.
+
+People regularly ask why I wrote a process runner in Python instead of Go or Rust.
+
+If my main goal had been a single static binary with minimal idle memory, Go or Rust would have made sense. I picked Python (targeting `>=3.14`) for two practical reasons:
+
+1. **Fast architectural changes.** Across 17 releases, the hard problems were state transitions and OS semantics, while CPU throughput was never a bottleneck. Being able to reorganize the whole package layout in an afternoon mattered while the design was still moving.
+2. **Direct access to POSIX primitives.** Advisory locks (`fcntl.flock`), process groups (`os.killpg`), atomic renames (`os.replace`), and `/proc` inspection via `psutil` are kernel interfaces. Calling them from Python still forces you to deal with real kernel behavior, while keeping the runtime dependency list down to four packages: `psutil`, `pyyaml`, `rich`, and `typer`.
+
+In `v1.0.0`, the codebase is split into two packages under `src/`: `sentinel_core` holds all domain logic with zero CLI imports, and `sentinel_cli` is a thin Typer and Rich layer on top. Inside `sentinel_core`, imports are strictly directional across four layers:
+
+```text
+sentinel_cli (Typer commands + read-only Rich dashboard)
+      │
+      ▼
+sentinel_core
+  ├── Layer 3: config (sentinel up), orchestration (restart monitor, cluster), systemd
+  ├── Layer 2: process (lifecycle, identity, signals, status, batch, env, logs)
+  ├── Layer 1: state (StateStore, registries, State facade), dependencies
+  └── Layer 0: errors, humanize, models
+      │
+      ▼
+~/.sentinel/
+  ├── state.json        (processes, groups, ports, next_id; atomic rename)
+  ├── state.json.lock   (re-entrant flock for read-modify-write)
+  ├── logs/             (per-process stdout/stderr, 10 MB rotation, 3 backups)
+  └── daemon.pid        (detached local restart monitor, 5 s poll interval)
+```
+
+One small guardrail that paid off immediately is `tests/core/test_layers.py`. It parses every Python module under `sentinel_core` with the standard library `ast` module and fails CI if any package imports from a higher rank. That 57-line test stopped circular imports from creeping back in during the pre-1.0 cleanup.
 
 ## State and Concurrency Without a Database
 
-The moment you have both an interactive CLI (`sentinel start`, `sentinel stop`, `sentinel list`) and a background daemon monitoring processes, you have a concurrency problem. Two processes are reading and mutating the same source of truth at the same time.
+The moment you have both an interactive CLI (`sentinel run`, `sentinel stop`, `sentinel up`) and a detached background daemon scanning every five seconds, multiple OS processes are reading and writing the same state at the same time.
 
-The textbook answer is to embed SQLite or run a dedicated IPC server over a Unix socket. I deliberately avoided both early on because I wanted Sentinel's state to stay plain, human-inspectable, and free of database migration headaches while the schema evolved.
+Many tools reach for SQLite or a long-running IPC server over a Unix socket. I avoided both because I wanted `~/.sentinel/state.json` to remain plain, inspectable text that works even when the daemon is off, and I wanted upgrades to avoid database migration scripts. An old `v0.3.4` state file still loads in `v1.0.0` without running any migration command: unknown fields from removed features are ignored on load, and the obsolete `remotes` bucket is dropped on the next save.
 
-Instead, Sentinel coordinates state through two simple primitives:
+Coordinating plain JSON across processes safely takes two mechanisms in `src/sentinel_core/state/store.py`:
 
-- **Advisory file locking (`state.json.lock`):** Any CLI command or daemon loop that needs to read-modify-write acquires a lock file first, serializing access across processes.
-- **Atomic writes (`state.json`):** Rather than truncating and writing directly to `state.json`—which leaves corrupted JSON if a process is killed mid-write—Sentinel writes the new state to a temporary file in the same directory and atomically swaps it into place.
+- **Re-entrant advisory locking (`state.json.lock`).** Every read-modify-write lifecycle function is wrapped in a `@serialized` decorator that acquires an exclusive `fcntl.flock` lock and reloads state from disk before mutating it. Inside a single process, a `threading.RLock` plus a `_lock_depth` counter makes the lock re-entrant so top-level operations like `start_process` can call nested registry mutations without deadlocking on themselves.
+- **Atomic write and replace (`state.json`).** Writing directly to `state.json` risks leaving half-written JSON if a process is killed mid-write. Sentinel writes to a temporary file created in the same directory, flushes and calls `os.fsync()`, then swaps it into place with `os.replace()`.
 
-Python
+Here is the actual locking and atomic write implementation from `src/sentinel_core/state/store.py`:
 
+```python
+	def _atomic_write(self, data: dict[str, Any]) -> None:
+		self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+		fd, tmp_name = tempfile.mkstemp(dir=self.state_dir, prefix=f".{STATE_FILENAME}.", suffix=".tmp")
+		try:
+			with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+				json.dump(data, tmp_file, indent=2, ensure_ascii=False)
+				tmp_file.flush()
+				os.fsync(tmp_file.fileno())
+			os.replace(tmp_name, self.state_file)
+		except BaseException:
+			with suppress(OSError):
+				os.unlink(tmp_name)
+			raise
+
+	@contextmanager
+	def locked(self) -> Generator[None]:
+		import fcntl
+
+		# Lifecycle operations call registry mutations while holding this lock.
+		with self._mutex:
+			if self._lock_depth:
+				yield
+				return
+			self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+			with open(self.lock_file, "a") as lock_file:
+				fcntl.flock(lock_file, fcntl.LOCK_EX)
+				self._lock_depth += 1
+				try:
+					yield
+				finally:
+					self._lock_depth -= 1
+					fcntl.flock(lock_file, fcntl.LOCK_UN)
 ```
-# [INSERT: 10-15 line excerpt of your actual lock + atomic write helper]
-```
 
-[EDIT NOTE: Add 2–3 sentences here about one real edge case you hit—for example, handling stale locks after an unexpected crash, race conditions between CLI polling and daemon updates, or why `os.replace` on the same filesystem mattered.]
+Two details here turned out to be essential in practice. First, passing `dir=self.state_dir` to `tempfile.mkstemp` is mandatory because `os.replace` is only atomic on POSIX when source and target live on the same filesystem. Putting the temp file in `/tmp` often crosses a `tmpfs` mount boundary and fails with `EXDEV`. Second, `_read_guarded()` uses a double-checked corruption guard: if an unlocked read hits a `JSONDecodeError`, it acquires the writer lock and re-reads before moving the file aside to `state.json.corrupt-<timestamp>`. Without that second check, a reader catching a brief transient error could rename away a valid file that another writer just committed.
 
-It isn't glamorous, and it has clear ceilings if you ever needed thousands of writes per second. For a local process orchestrator, though, atomic rename plus advisory locking gives you crash safety with almost zero moving parts.
+## Linux Process Edge Cases That Broke Early Assumptions
 
-## Where the Operating System Pushed Back
+Once Sentinel moved past launching simple single commands, a handful of Linux timing windows and kernel behaviors started breaking naive assumptions.
 
-Textbooks make process management sound clean: fork, exec, wait, signal. In practice, Linux has opinions—especially once you touch resource limits and containers.
+### Process Groups and Zombie Rescans
 
-### `cgroups v2` and `systemd` Delegation
+Sentinel spawns commands with `shell=True` and `start_new_session=True`, which puts each managed command at the head of its own process group (`pgid == pid`). When you run `sentinel stop`, `src/sentinel_core/process/signals.py` sends `SIGTERM` to the whole process group with `os.killpg` instead of signaling only the leader PID. That ensures children of compound commands like `cmd1 && cmd2` or background subshells shut down too, and a guard explicitly refuses to signal Sentinel's own `os.getpgrp()`.
 
-Enforcing hard limits on managed processes (`cpu.max`, `memory.max`, `pids.max`) meant working with Linux's unified `cgroups v2` hierarchy. Two things caught me off guard early:
+Waiting for a process group to exit is trickier than calling `os.killpg(pid, 0)` once. A process handling `SIGTERM` can still fork a child before exiting, and dead children remain visible as zombies until reaped. `_terminate_pid_if_alive` scans `psutil.process_iter()` for any process whose `os.getpgid()` still matches, reaps zombies with `proc.wait(timeout=0)`, and waits for two consecutive empty scans before returning. If anything in the group is still alive after 10 seconds, it escalates to `SIGKILL` with a 2-second deadline.
 
-1. **Finding where you actually live:** You can't assume a fixed path under `/sys/fs/cgroup`. Sentinel has to inspect `/proc/self/cgroup` to locate its own cgroup path before creating child subtrees.
-1. **Leaf delegation and `systemd`:** Under `cgroups v2`, a non-root cgroup cannot both contain live processes and have active controllers delegated to children (the "no internal processes" rule), and on `systemd`-managed hosts you can't manage subtrees cleanly without `Delegate=yes` on the unit. Getting leaf delegation right took far more reading of kernel docs than writing Python.
+### PID Reuse and the Fork-Exec Race
 
-Plaintext
+A numeric PID in `state.json` stops being trustworthy the moment a process dies, because the kernel eventually recycles PIDs. Sending `SIGTERM` to a recycled PID would kill an unrelated process on the user's machine.
 
-```
-# [INSERT: Small snippet showing the cgroup directory/controller layout or unit config with Delegate=yes]
+Sentinel records `psutil.Process(pid).create_time()` immediately on launch and verifies an exact match in `src/sentinel_core/process/identity.py` before inspecting or signaling a PID. For legacy records created before `create_time` was stored, `managed_process()` falls back to verifying the command line, comparing working directories via `os.path.samefile` (so symlinked or bind-mounted paths still match), checking that `pgid == pid`, and checking that the kernel creation time is not later than the recorded start timestamp plus one `SC_CLK_TCK`. If any check fails, Sentinel raises `ProcessIdentityError` and leaves the process untouched.
 
-```
+While testing this path, I hit the fork-exec window. Between `fork()` and `exec()`, a new child already exists in `/proc` with a valid PID, yet `/proc/<pid>/cmdline` is completely empty. If a dependent process starts immediately or an identity check inspects the child in that window, `cmdline()` returns `[]`. Sentinel handles this in two places: `_cmdline_after_exec()` polls briefly (up to 100 ms in 10 ms increments) before giving up on an empty argv, and `_confirm_started()` waits for `argv` to populate before `batch_start_processes` launches the next dependent in a `depends_on` chain.
 
-### PID 1 and Signal Forwarding in Container Wrappers
+That exact settle window later surfaced a real multi-architecture CI bug on Fedora COPR (`9163b77`): inside the slower `fedora-rawhide-aarch64` build chroot, the recorded start timestamp drifted more than one second past the kernel creation time, causing the exec-race acceptance test to fall outside the settle window until we pinned the fixture's creation time to the recorded start.
 
-When Sentinel wraps containerized workloads (Docker or Podman) or shell-launched commands, shutting a process down cleanly turns out to be trickier than sending `SIGTERM`.
+### Secrets and Environment Isolation
 
-If you launch a command through an intermediate shell wrapper, the shell becomes the immediate child process. When Sentinel sends `SIGTERM`, the shell catches it—and often ignores it or exits without forwarding it—leaving the actual container or child process orphaned until a timeout forces `SIGKILL`.
+When `sentinel up` loads a stack with `secrets_file = "secrets.env"`, commands can reference variables like `${API_TOKEN}`. `start_process` validates that every referenced variable resolves before spawning and injects the resolved environment into the child, while `state.json` stores only the `${API_TOKEN}` placeholder and the path to the secrets file. Secret values never hit `state.json`.
 
-The fix was explicit `exec` prefixing in generated wrappers so the target process replaces the shell and becomes PID 1 in that invocation. That way, signals land where they're supposed to, and graceful shutdowns actually run.
+We also snapshot `base_env` at process launch instead of reading the environment fresh on every restart. That prevents a subtle bug where `sentinel daemon start`, launched later from a different shell or minimal environment, would overwrite a restarted process's `PATH` or virtual environment with the daemon's own variables.
 
-### Orchestration Trade-offs Beyond Single Processes
+## Building Everything, Then Cutting 10,500 Lines for v1.0.0
 
-Once individual process lifecycles were reliable, the rest of the orchestration layer fell into place around practical defaults:
+Between `v0.1.0` in January 2026 and `v0.3.4` in December 2026, I kept adding features that sounded useful for a "complete" process orchestrator:
 
-- **Lazy restart vs. daemon mode:** Not every workflow wants a persistent background supervisor running at all times, so Sentinel supports both lightweight lazy management and full daemon mode.
-- **Cluster autoscaling with cooldowns:** Scaling replicas up or down on load sounds simple until oscillation hits. Adding explicit cooldown windows prevented thrashing during short metric spikes.
-- **Cross-platform startup scripts:** Generating native service/startup definitions so supervised workloads survive reboots without manual hand-holding.
+- **`v0.1.3` to `v0.1.5`:** HTTP and TCP health checks, `nice` and `ionice` priority flags, log rotation, startup timeouts, and `--user` switching.
+- **`v0.2.1+fix` to `v0.2.6`:** Startup script generators for systemd, SysV `init.d`, and Windows, plus remote SSH management, Prometheus metrics export, and log following.
+- **`v0.3.1` to `v0.3.3`:** A FastAPI + uvicorn + Jinja2 web dashboard with live Server-Sent Events and control endpoints, CPU/memory cluster autoscaling with custom cooldown policies, and Docker/Podman process wrappers.
+- **`v0.3.4`:** Native `cgroups v2` resource limits (`--cpus`, `--memory`, `--pids-limit`) and `secrets_file` support.
 
-## Packaging, CI/CD, and Shipping Past `localhost`
+Building those subsystems taught me a ton about Linux internals. Implementing `cgroups v2` in `v0.3.4` (`67e472f`) meant parsing `/proc/self/cgroup` to locate the caller's unified hierarchy path, writing `cpu.max` on a 100,000-microsecond period along with `memory.max` and `pids.max` into a leaf cgroup, and running straight into the kernel's "no internal processes" rule and `systemd` `Delegate=yes` constraints. Building the Docker and Podman wrapper in `v0.3.2` meant inspecting commands for shell operators and prefixing single commands with `exec` inside `sh -c`, so the target workload replaced the intermediate shell as PID 1 and actually received `docker stop`'s `SIGTERM` instead of hanging until `SIGKILL`.
 
-If I had to split the 13 months honestly, writing features was maybe a third of the effort. The rest was turning a repository that worked on my laptop into software someone else can install, upgrade, and trust.
-
-Shipping across multiple ecosystems forced me to think about dependencies, entry points, and reproducible builds in ways coursework never touches:
+Then I sat down to freeze the `v1.0.0` contract, opened issue `#89`, and audited every module against tools that already exist on Linux. Almost half of Sentinel was reimplementing features owned by better, battle-tested infrastructure:
 
 {% table %}
+- Job
+- Tool That Already Owns It
+- Sentinel v1.0.0 Role
 ---
-- **Channel**
-- **Ecosystem Target**
-- **What It Forced Me to Get Right**
+- Define project environments
+- Nix, devenv, direnv
+- Read one explicit env file or `secrets_file` when asked
 ---
-- **PyPI (`uv`)**
-- General Python / CLI users
-- Clean `pyproject.toml` metadata, isolated builds, predictable version constraints
+- Boot persistence and readiness
+- `systemd`, `launchd`
+- Print a user unit and handoff steps with `sentinel unit systemd`
 ---
-- **Nix Flakes**
-- Declarative Linux / macOS setups
-- Reproducible build inputs, pinned dependencies, zero implicit host assumptions
+- Isolation and resource ceilings
+- Containers, `systemd-run`
+- Run the command as the calling user on the host
 ---
-- **Fedora COPR**
-- Native RPM / Fedora users
-- RPM spec maintenance, system path conventions, distro-level dependency mapping
+- Historical metrics and alerting
+- Prometheus and exporters
+- Show one-shot CPU, memory, and uptime in `sentinel status`
+---
+- Remote host management
+- SSH, Ansible, Nix deploy
+- Out of scope
 {% /table %}
 
-Running through ~15 real releases with CI/CD, Semantic Versioning, and documentation taught me that **release pipelines break in weird, boring ways**. [EDIT NOTE: Drop in 3–4 sentences on a concrete release snag here—such as hitting GitHub's immutable tags wall while releasing Sentinel, or a COPR/Nix packaging mismatch that broke an otherwise passing CI build—and link to your earlier post on immutable tags if it's live on your blog.]
+If I had shipped all of `v0.3.4` under a `v1.0.0` SemVer promise, I would have been stuck maintaining a partial container wrapper, a custom web server with control tokens, an unprivileged cgroup manager, and an autoscaler forever, while dragging FastAPI, uvicorn, and Jinja2 into every Fedora RPM and Nix build just to render a status table.
 
-Those snags are annoying in the moment, but surviving them is the difference between a weekend repo and a `v1.0.0`.
+So in commit `c41a5c1` (`feat(scope): trim v1 surface and add systemd handoff`), I cut the overlapping surface: **136 files changed, 1,594 insertions, 10,530 deletions**. Runtime dependencies dropped from seven packages down to four. The entire `sentinel_web` package went away, replaced by a zero-port live Rich table (`sentinel dashboard` and its `sentinel dash` alias). `sentinel list` and `sentinel status` became strictly read-only, removing hidden lazy restarts. Removed config keys fail loudly with an error message naming the tool that replaces them.
 
-## What I Would Redesign in v2.0
+In place of the old multi-platform startup templates, `src/sentinel_core/systemd.py` implements a clean handoff. Running `sentinel unit systemd api` reads the recorded process from `state.json` and prints a ready-to-save user unit plus the exact `systemctl --user` commands, without touching `~/.config/systemd/user/` behind your back:
 
-Shipping `v1.0.0` doesn't mean the architecture is flawless—it just means the contract is stable enough to stand behind. Looking back across 13 months, there are a few compromises I would rethink if I were starting fresh:
+```ini
+# sentinel-api.service
+# Stop the Sentinel-managed instance first:
+#   sentinel stop api
+# Then load and enable the unit:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now sentinel-api.service
 
-- **[Compromise #1 — e.g., State & IPC]:** Advisory locking on `state.json` kept things simple, but [explain where it starts showing friction—e.g., if you add higher-frequency metrics/autoscaling or want real-time event streaming to the CLI and dashboard, a lightweight Unix domain socket protocol would age better].
-- **[Compromise #2 — e.g., Language / Packaging footprint]:** Python was the right call for reaching v1.0.0, though distributing a native single binary (or decoupling a tiny supervisor shim from the CLI) would eliminate runtime packaging friction across distros.
-- **[Compromise #3 — YOUR REAL REGRET]:** [Replace with one honest decision you genuinely wish you had structured differently—config schema, daemon/CLI coupling, test harness for OS-level features, etc.]
+[Unit]
+Description=Sentinel process: api
+After=network.target
 
-## Try It or Tear It Apart
+[Service]
+Type=simple
+WorkingDirectory=/srv/app
+ExecStart=/bin/sh -c "python app.py"
+EnvironmentFile=/srv/app/.env
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=10
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
 
-Sentinel `v1.0.0` is open source under [LICENSE] and available on GitHub: [**github.com/4ster-light/sentinel**](https://github.com/4ster-light/sentinel).
-
-Bash
-
+[Install]
+WantedBy=default.target
 ```
-# [INSERT: Your cleanest 1-line install command — e.g., uv tool install ... / nix / dnf copr]
+
+For uniform groups, `sentinel unit systemd --group web` prints a parameterized `sentinel-web@.service` template alongside a `sentinel-web.target` unit, and refuses mixed groups so you do not get broken templates.
+
+Running a real-world host smoke test right before `v1.0.0` paid for itself immediately on this feature. All 822 automated tests were green with 99.3% line coverage and a 92% mutation score. Then I piped the generated output into `systemd-analyze verify` on a real Linux host, and `systemd` rejected it with a fatal error: `WorkingDirectory= path is not absolute: "/srv/app"`. I had wrapped `WorkingDirectory=` in double quotes, and `systemd` treats quotes in `WorkingDirectory=` as literal path characters instead of stripping them. Fix PR `#111` (`943c38e`) removed the quotes, and an earlier review pass (`983a32f`) caught a missing `[Install]` section on generated group `.target` units. Because the unit tests had asserted the exact quoted string my own template emitted, only running `systemd-analyze verify` caught that `systemd` disagreed.
+
+## Testing Beyond Line Coverage: Mutation Testing
+
+By `v1.0.0`, the repository sits at 4,187 lines of Python under `src/` (47 files) and 10,202 lines of tests under `tests/` (64 files), running 822 tests in parallel with `pytest-xdist` and hitting **99.30% line coverage** against an 85% hard floor.
+
+Line coverage only tells you a line ran during `pytest`; it says nothing about whether an assertion checked what that line computed. Right after the scope trim brought coverage to 99.13%, I ran `mutmut` (configured with `process_isolation = "forkserver"` because the default fork runner tripped over reaped child processes) across `src/`.
+
+The baseline run generated **2,971 mutants** and killed only **2,445 (82.30%)**, leaving **526 survivors**. More than half of those survivors sat in the newly rewritten `v1.0` modules:
+
+- `sentinel_cli/commands/dashboard.py`: 178 survivors (mostly Rich table formatting options and edge-case display strings)
+- `sentinel_core/systemd.py`: 62 survivors (specifier escaping and name sanitization bounds)
+- `sentinel_core/config/`: 34 survivors (validation boundaries and removed-key messages)
+- `sentinel_core/humanize.py`: 18 survivors (unit boundary conditions)
+
+Writing targeted value-pinning tests in PR `#103` (`2dd5ed0`) killed 294 of those survivors and pushed the mutation score to **2,736 / 2,968 killed (92.18%)** with zero timeouts and zero suspicious mutants. `systemd.py`, `unit.py`, `humanize.py`, `config/options.py`, and `cli/main.py` all dropped to zero surviving mutants.
+
+Running `ty` alongside `ruff` in `just lint` caught its own share of subtle issues too. At one point, `ty` flagged lines inside a dashboard `KeyboardInterrupt` test as unreachable because it narrowed an unannotated closure counter (`calls = 0`) to `Literal[0]` and proved `calls + 1 >= 2` was statically false. Annotating `calls: int = 0` fixed the type check cleanly.
+
+## Packaging, CI/CD, and Release Engineering
+
+Writing features was only part of the year. Turning a repository that works in a local virtual environment into a package people can install and upgrade across four channels took just as much engineering work.
+
+{% table %}
+- Channel
+- Target Users
+- What It Required Getting Right
+---
+- **PyPI (`sentinel-pm`)**
+- Linux and macOS users on Python 3.14+
+- Trusted OIDC publishing via TestPyPI first, `sentinel-pm` package name vs `sentinel` binary name, PEP 440 pre-release opt-in for RCs
+---
+- **Nix Flakes**
+- NixOS and declarative Linux/macOS setups
+- Sandboxed `buildPythonApplication` builds with `pytestCheckHook`, `nix flake check` CLI smoke tests, deduplicated `nix-systems/default` inputs
+---
+- **Fedora COPR**
+- Fedora 44, 45, and Rawhide users
+- Native `noarch` RPM spec using `%pyproject_buildrequires -r`, automated `mdapi` dependency floor checks, strict RPM version sorting rules
+---
+- **GitHub Releases and Docs (`mike`)**
+- Artifact downloads and bilingual EN/ES docs
+- Automated sdist/wheel uploads, `--prerelease` tagging on RCs, `mkdocs build --strict` in CI, `mike` versioned deploys (`1.0` / `latest` and `dev`)
+{% /table %}
+
+Running through 19 tags taught me how often release pipelines fail in boring, hyper-specific ways that never show up during feature development. Four real snags stood out across the year:
+
+1. **GitHub Immutable Releases locking out `v0.2.1`.** Back in May 2026, I accidentally created an immutable release on `v0.2.1`, deleted the release and tag to fix it, and hit `GH013` because GitHub permanently blacklists tag names from deleted immutable releases with no override. I wrote [a full breakdown of that incident](/en/posts/github-immutable-tags) right after it happened, and `git tag` in Sentinel still carries `v0.2.1+fix` as a permanent scar.
+2. **Fedora COPR `%check` against distro packages.** When COPR builds an RPM with `%pyproject_buildrequires -r`, every runtime and test dependency comes from Fedora's repositories rather than PyPI. During `v0.3.4`, the COPR build failed in `%check` because `pyproject.toml` listed `starlette.exceptions.StarletteDeprecationWarning` in `filterwarnings`, a class that Fedora's older Starlette package did not define (`ab6dfbc`). That led to clearing `addopts` and `filterwarnings` during RPM `%check` and writing `packaging/fedora/check_floors.py`, a pre-release script that queries Fedora's `mdapi` across `fedora-44`, `fedora-45`, and `rawhide` before we ever tag a release.
+3. **Why release candidates skip COPR.** When cutting `v1.0.0rc1` and `v1.0.0rc2`, PyPI handled them gracefully because `pip` and `uv` ignore PEP 440 pre-releases unless you opt in explicitly. Fedora's `dnf` has no pre-release opt-in, and worse, RPM version sorting treats `1.0.0rc1` as *newer* than `1.0.0` (RPM requires a tilde, `1.0.0~rc1`, to sort below final). Pushing an RC to the main COPR repo would have force-upgraded Fedora users to a release candidate and then blocked them from upgrading to final `1.0.0` without an Epoch bump. Keeping COPR strictly for final releases avoided that trap completely.
+4. **Last-minute docs and Nix sandbox races.** On the day of the `v1.0.0` release, two last bugs popped up. First, the landing page hero buttons on the new GitHub Pages docs site threw 404s because raw HTML `<a href="quickstart.md">` tags bypassed MkDocs link rewriting (`#106`), fixed by switching them to Markdown links inside `<div class="actions" markdown>`. Second, PR `#113` (the `v1.0.0` bump itself) failed CI inside the Nix build sandbox when `test_secrets_values.py` asserted `out.read_text() == "from-env"` immediately after `wait_for(lambda: out.exists())`. Under sandbox scheduling, shell redirection (`> token.txt`) created an empty 0-byte file just before `printf` wrote to it, returning `""`. Waiting for `out.stat().st_size > 0` (`8483667`) fixed the race, and the `Release` workflow pushed `v1.0.0` cleanly across TestPyPI, PyPI, GitHub Releases, GitHub Pages (`mike`), and COPR build `11602025`.
+
+## What I Would Rethink Next
+
+Tagging `v1.0.0` freezes the CLI surface and configuration schema. Looking back at the codebase now, a few architectural trade-offs stand out as things I would reconsider in a future major revision:
+
+- **Polling monitor versus event-driven supervision.** Holding `flock` on `state.json` and polling every five seconds in `RestartMonitor` keeps the implementation small and means `sentinel list` works even when the daemon is stopped. The limitation shows up if you ever want immediate crash notifications or exponential restart backoff without polling disk. A thin local Unix domain socket protocol backed by `state.json` snapshots would handle real-time lifecycle events much better.
+- **Python 3.14 floor versus out-of-the-box host compatibility.** Requiring Python 3.14+ gave the codebase clean modern syntax (like PEP 695 generic type parameters on `@serialized` and PEP 758 bare multi-exception clauses), which made maintenance pleasant. The downside is that users on older LTS distributions cannot install `sentinel-pm` into their system Python and have to reach for `uv` or Nix instead. On Fedora 44+, NixOS, and `uv`-managed machines that is painless, while on Debian stable or Ubuntu LTS it adds an extra step.
+- **Drawing scope boundaries on day one.** Implementing `cgroups v2`, container wrappers, Prometheus export, SSH remotes, a FastAPI web UI, and autoscaling was a great way to learn how those subsystems work under Linux. Leaving the scope open for eleven months before writing `docs/en/operations/scope.md` meant spending weeks testing and packaging features that pulled against the core use case, only to delete 10,500 lines before `1.0`. Writing that one-page boundary document at `v0.1.0` would have saved months of churn and spared `0.3.x` testers a breaking transition.
+
+## Try Sentinel v1.0.0
+
+Sentinel `v1.0.0` is free software under **GPL-3.0-or-later**. The source code lives on GitHub at [4ster-light/sentinel](https://github.com/4ster-light/sentinel), the full bilingual documentation (English and Spanish) is hosted at [4ster-light.github.io/sentinel](https://4ster-light.github.io/sentinel/), and packages are available on PyPI, Nix, and Fedora COPR:
+
+```bash
+# PyPI (recommended with uv)
+uv tool install sentinel-pm
+
+# Nix
+nix profile add github:4ster-light/sentinel
+
+# Fedora 44, 45, or Rawhide (COPR)
+sudo dnf copr enable 4ster-light/sentinel-pm
+sudo dnf install sentinel-pm
 ```
 
-If you run into edge cases with `cgroups v2`, container wrappers, or packaging on your distro—or if you see a cleaner way to handle any of the OS primitives above—open an issue or send feedback my way.
+If you hit an edge case on your Linux distribution or macOS setup, or spot a flaw in how `sentinel unit systemd` renders a unit, open an issue on GitHub and let me know.
