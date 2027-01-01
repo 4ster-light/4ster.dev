@@ -372,8 +372,25 @@ p a {
 		-webkit-user-select: none;
 	}
 
+	.table-wrapper {
+		@apply my-4 sm:my-6 overflow-x-auto border border-base-300;
+		max-inline-size: 100%;
+	}
+
 	table {
-		@apply text-sm sm:text-base;
+		@apply my-0 w-full border-collapse text-sm sm:text-base;
+	}
+
+	thead {
+		@apply border-b border-base-300 bg-base-200/70;
+	}
+
+	th {
+		@apply px-3.5 py-2.5 text-left font-medium text-base-content;
+	}
+
+	td {
+		@apply px-3.5 py-2.5 align-top border-t border-base-300/70;
 	}
 
 	ul,
