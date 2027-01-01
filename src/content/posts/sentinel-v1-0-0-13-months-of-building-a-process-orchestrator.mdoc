@@ -1,7 +1,7 @@
 ---
 title: 'Sentinel v1.0.0: 13 Months of Building a Process Orchestrator'
 description: >-
-  Notes on taking a Linux process manager from prototype to v1.0.0 - covering
+  Notes on taking a Linux process manager from prototype to v1.0.0, covering
   file locking, cgroups v2, multi-distro packaging, and the unglamorous 70% of
   shipping software
 date: 2026-12-29
@@ -15,6 +15,133 @@ tags:
   - developer-experience
 is-preview: true
 ---
-Sentinel cli v1.0.0
-
 ![](/uploads/sentinel-v1-0-0-13-months-of-building-a-process-orchestrator/image.png)
+
+> **Working title:** *13 Months to v1.0.0: Building and Shipping Sentinel*
+> 
+> **Working description:** *Architecture notes and release lessons from writing a lightweight Linux process orchestrator—from advisory locks and `cgroups v2` to PyPI, Nix, and Fedora COPR.*
+
+Writing a working prototype of a process manager took a few weeks. Getting it to `v1.0.0` took 13 months and roughly 15 releases.
+
+I just tagged **Sentinel v1.0.0**—a lightweight, language-agnostic process orchestrator written in Python. I built it alongside my second year of Computer Engineering, mostly because I wanted to see what happens *after* a project compiles and runs on `localhost`: when you have to care about Linux process lifecycles, concurrent state, real packaging channels, and not breaking users between releases.
+
+[EMBED: 15-second terminal recording via VHS or asciinema showing `sentinel up`, `sentinel list`, and the web dashboard]
+
+Here is a look at the architectural choices that actually mattered, the places where the operating system pushed back, and the release engineering that took up most of the year.
+
+## Why Build This (and Why Python?)
+
+Most process managers sit at one of two extremes: either they are tied to a specific language ecosystem (like PM2 for Node), or they pull in heavyweight infrastructure when all you want is to supervise a handful of local or clustered services, enforce resource limits, and inspect them cleanly. Sentinel is meant to live in that middle ground—language-agnostic, light on dependencies, and usable both as a CLI and with a background daemon.
+
+The obvious question any systems engineer asks next is: **why write a process orchestrator in Python instead of Go or Rust?**
+
+Fair question. If I were optimizing for a single static binary and minimal idle RAM above all else, Go or Rust would be the obvious pick. I chose Python for two pragmatic reasons:
+
+1. **Iteration speed on design, not syntax.** Over 15 versions, the hardest problems weren't CPU-bound—they were state transitions, orchestration semantics, and Linux interfaces. Python let me reshape architectures in an afternoon instead of fighting boilerplate while the design was still moving.
+1. **Linux primitives don't care what language calls them.** File locking, `/proc` inspection, `cgroups v2` pseudo-files, and POSIX signals are OS interfaces. Writing against them in Python forces you to understand the underlying kernel behavior directly rather than leaning on a framework.
+
+[EMBED: High-level architecture diagram — CLI -> Advisory Lock / Atomic `state.json` <-> Daemon -> Managed Processes (`cgroups v2`, Docker/Podman wrappers, autoscaler)]
+
+## State and Concurrency Without a Database
+
+The moment you have both an interactive CLI (`sentinel start`, `sentinel stop`, `sentinel list`) and a background daemon monitoring processes, you have a concurrency problem. Two processes are reading and mutating the same source of truth at the same time.
+
+The textbook answer is to embed SQLite or run a dedicated IPC server over a Unix socket. I deliberately avoided both early on because I wanted Sentinel's state to stay plain, human-inspectable, and free of database migration headaches while the schema evolved.
+
+Instead, Sentinel coordinates state through two simple primitives:
+
+- **Advisory file locking (`state.json.lock`):** Any CLI command or daemon loop that needs to read-modify-write acquires a lock file first, serializing access across processes.
+- **Atomic writes (`state.json`):** Rather than truncating and writing directly to `state.json`—which leaves corrupted JSON if a process is killed mid-write—Sentinel writes the new state to a temporary file in the same directory and atomically swaps it into place.
+
+Python
+
+```
+# [INSERT: 10-15 line excerpt of your actual lock + atomic write helper]
+```
+
+[EDIT NOTE: Add 2–3 sentences here about one real edge case you hit—for example, handling stale locks after an unexpected crash, race conditions between CLI polling and daemon updates, or why `os.replace` on the same filesystem mattered.]
+
+It isn't glamorous, and it has clear ceilings if you ever needed thousands of writes per second. For a local process orchestrator, though, atomic rename plus advisory locking gives you crash safety with almost zero moving parts.
+
+## Where the Operating System Pushed Back
+
+Textbooks make process management sound clean: fork, exec, wait, signal. In practice, Linux has opinions—especially once you touch resource limits and containers.
+
+### `cgroups v2` and `systemd` Delegation
+
+Enforcing hard limits on managed processes (`cpu.max`, `memory.max`, `pids.max`) meant working with Linux's unified `cgroups v2` hierarchy. Two things caught me off guard early:
+
+1. **Finding where you actually live:** You can't assume a fixed path under `/sys/fs/cgroup`. Sentinel has to inspect `/proc/self/cgroup` to locate its own cgroup path before creating child subtrees.
+1. **Leaf delegation and `systemd`:** Under `cgroups v2`, a non-root cgroup cannot both contain live processes and have active controllers delegated to children (the "no internal processes" rule), and on `systemd`-managed hosts you can't manage subtrees cleanly without `Delegate=yes` on the unit. Getting leaf delegation right took far more reading of kernel docs than writing Python.
+
+Plaintext
+
+```
+# [INSERT: Small snippet showing the cgroup directory/controller layout or unit config with Delegate=yes]
+
+```
+
+### PID 1 and Signal Forwarding in Container Wrappers
+
+When Sentinel wraps containerized workloads (Docker or Podman) or shell-launched commands, shutting a process down cleanly turns out to be trickier than sending `SIGTERM`.
+
+If you launch a command through an intermediate shell wrapper, the shell becomes the immediate child process. When Sentinel sends `SIGTERM`, the shell catches it—and often ignores it or exits without forwarding it—leaving the actual container or child process orphaned until a timeout forces `SIGKILL`.
+
+The fix was explicit `exec` prefixing in generated wrappers so the target process replaces the shell and becomes PID 1 in that invocation. That way, signals land where they're supposed to, and graceful shutdowns actually run.
+
+### Orchestration Trade-offs Beyond Single Processes
+
+Once individual process lifecycles were reliable, the rest of the orchestration layer fell into place around practical defaults:
+
+- **Lazy restart vs. daemon mode:** Not every workflow wants a persistent background supervisor running at all times, so Sentinel supports both lightweight lazy management and full daemon mode.
+- **Cluster autoscaling with cooldowns:** Scaling replicas up or down on load sounds simple until oscillation hits. Adding explicit cooldown windows prevented thrashing during short metric spikes.
+- **Cross-platform startup scripts:** Generating native service/startup definitions so supervised workloads survive reboots without manual hand-holding.
+
+## Packaging, CI/CD, and Shipping Past `localhost`
+
+If I had to split the 13 months honestly, writing features was maybe a third of the effort. The rest was turning a repository that worked on my laptop into software someone else can install, upgrade, and trust.
+
+Shipping across multiple ecosystems forced me to think about dependencies, entry points, and reproducible builds in ways coursework never touches:
+
+{% table %}
+---
+- **Channel**
+- **Ecosystem Target**
+- **What It Forced Me to Get Right**
+---
+- **PyPI (`uv`)**
+- General Python / CLI users
+- Clean `pyproject.toml` metadata, isolated builds, predictable version constraints
+---
+- **Nix Flakes**
+- Declarative Linux / macOS setups
+- Reproducible build inputs, pinned dependencies, zero implicit host assumptions
+---
+- **Fedora COPR**
+- Native RPM / Fedora users
+- RPM spec maintenance, system path conventions, distro-level dependency mapping
+{% /table %}
+
+Running through ~15 real releases with CI/CD, Semantic Versioning, and documentation taught me that **release pipelines break in weird, boring ways**. [EDIT NOTE: Drop in 3–4 sentences on a concrete release snag here—such as hitting GitHub's immutable tags wall while releasing Sentinel, or a COPR/Nix packaging mismatch that broke an otherwise passing CI build—and link to your earlier post on immutable tags if it's live on your blog.]
+
+Those snags are annoying in the moment, but surviving them is the difference between a weekend repo and a `v1.0.0`.
+
+## What I Would Redesign in v2.0
+
+Shipping `v1.0.0` doesn't mean the architecture is flawless—it just means the contract is stable enough to stand behind. Looking back across 13 months, there are a few compromises I would rethink if I were starting fresh:
+
+- **[Compromise #1 — e.g., State & IPC]:** Advisory locking on `state.json` kept things simple, but [explain where it starts showing friction—e.g., if you add higher-frequency metrics/autoscaling or want real-time event streaming to the CLI and dashboard, a lightweight Unix domain socket protocol would age better].
+- **[Compromise #2 — e.g., Language / Packaging footprint]:** Python was the right call for reaching v1.0.0, though distributing a native single binary (or decoupling a tiny supervisor shim from the CLI) would eliminate runtime packaging friction across distros.
+- **[Compromise #3 — YOUR REAL REGRET]:** [Replace with one honest decision you genuinely wish you had structured differently—config schema, daemon/CLI coupling, test harness for OS-level features, etc.]
+
+## Try It or Tear It Apart
+
+Sentinel `v1.0.0` is open source under [LICENSE] and available on GitHub: [**github.com/4ster-light/sentinel**](https://github.com/4ster-light/sentinel).
+
+Bash
+
+```
+# [INSERT: Your cleanest 1-line install command — e.g., uv tool install ... / nix / dnf copr]
+```
+
+If you run into edge cases with `cgroups v2`, container wrappers, or packaging on your distro—or if you see a cleaner way to handle any of the OS primitives above—open an issue or send feedback my way.
