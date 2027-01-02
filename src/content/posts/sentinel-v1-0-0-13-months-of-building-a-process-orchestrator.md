@@ -163,31 +163,13 @@ Building those subsystems taught me a ton about Linux internals. Implementing `c
 
 Then I sat down to freeze the `v1.0.0` contract, opened issue `#89`, and audited every module against tools that already exist on Linux. Almost half of Sentinel was reimplementing features owned by better, battle-tested infrastructure:
 
-{% table %}
-- Job
-- Tool That Already Owns It
-- Sentinel v1.0.0 Role
----
-- Define project environments
-- Nix, devenv, direnv
-- Read one explicit env file or `secrets_file` when asked
----
-- Boot persistence and readiness
-- `systemd`, `launchd`
-- Print a user unit and handoff steps with `sentinel unit systemd`
----
-- Isolation and resource ceilings
-- Containers, `systemd-run`
-- Run the command as the calling user on the host
----
-- Historical metrics and alerting
-- Prometheus and exporters
-- Show one-shot CPU, memory, and uptime in `sentinel status`
----
-- Remote host management
-- SSH, Ansible, Nix deploy
-- Out of scope
-{% /table %}
+| Job | Tool That Already Owns It | Sentinel v1.0.0 Role |
+| --- | --- | --- |
+| Define project environments | Nix, devenv, direnv | Read one explicit env file or `secrets_file` when asked |
+| Boot persistence and readiness | `systemd`, `launchd` | Print a user unit and handoff steps with `sentinel unit systemd` |
+| Isolation and resource ceilings | Containers, `systemd-run` | Run the command as the calling user on the host |
+| Historical metrics and alerting | Prometheus and exporters | Show one-shot CPU, memory, and uptime in `sentinel status` |
+| Remote host management | SSH, Ansible, Nix deploy | Out of scope |
 
 If I had shipped all of `v0.3.4` under a `v1.0.0` SemVer promise, I would have been stuck maintaining a partial container wrapper, a custom web server with control tokens, an unprivileged cgroup manager, and an autoscaler forever, while dragging FastAPI, uvicorn, and Jinja2 into every Fedora RPM and Nix build just to render a status table.
 
@@ -248,27 +230,12 @@ Running `ty` alongside `ruff` in `just lint` caught its own share of subtle issu
 
 Writing features was only part of the year. Turning a repository that works in a local virtual environment into a package people can install and upgrade across four channels took just as much engineering work.
 
-{% table %}
-- Channel
-- Target Users
-- What It Required Getting Right
----
-- **PyPI (`sentinel-pm`)**
-- Linux and macOS users on Python 3.14+
-- Trusted OIDC publishing via TestPyPI first, `sentinel-pm` package name vs `sentinel` binary name, PEP 440 pre-release opt-in for RCs
----
-- **Nix Flakes**
-- NixOS and declarative Linux/macOS setups
-- Sandboxed `buildPythonApplication` builds with `pytestCheckHook`, `nix flake check` CLI smoke tests, deduplicated `nix-systems/default` inputs
----
-- **Fedora COPR**
-- Fedora 44, 45, and Rawhide users
-- Native `noarch` RPM spec using `%pyproject_buildrequires -r`, automated `mdapi` dependency floor checks, strict RPM version sorting rules
----
-- **GitHub Releases and Docs (`mike`)**
-- Artifact downloads and bilingual EN/ES docs
-- Automated sdist/wheel uploads, `--prerelease` tagging on RCs, `mkdocs build --strict` in CI, `mike` versioned deploys (`1.0` / `latest` and `dev`)
-{% /table %}
+| Channel | Target Users | What It Required Getting Right |
+| --- | --- | --- |
+| **PyPI (`sentinel-pm`)** | Linux and macOS users on Python 3.14+ | Trusted OIDC publishing via TestPyPI first, `sentinel-pm` package name vs `sentinel` binary name, PEP 440 pre-release opt-in for RCs |
+| **Nix Flakes** | NixOS and declarative Linux/macOS setups | Sandboxed `buildPythonApplication` builds with `pytestCheckHook`, `nix flake check` CLI smoke tests, deduplicated `nix-systems/default` inputs |
+| **Fedora COPR** | Fedora 44, 45, and Rawhide users | Native `noarch` RPM spec using `%pyproject_buildrequires -r`, automated `mdapi` dependency floor checks, strict RPM version sorting rules |
+| **GitHub Releases and Docs (`mike`)** | Artifact downloads and bilingual EN/ES docs | Automated sdist/wheel uploads, `--prerelease` tagging on RCs, `mkdocs build --strict` in CI, `mike` versioned deploys (`1.0` / `latest` and `dev`) |
 
 Running through 19 tags taught me how often release pipelines fail in boring, hyper-specific ways that never show up during feature development. Four real snags stood out across the year:
 

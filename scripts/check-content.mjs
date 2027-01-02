@@ -11,9 +11,7 @@ const directory = path.join(
 	"content",
 	"posts"
 )
-const files = (await readdir(directory)).filter((name) =>
-	name.endsWith(".mdoc")
-)
+const files = (await readdir(directory)).filter((name) => name.endsWith(".md"))
 const errors = []
 const seen = new Map()
 
@@ -25,7 +23,7 @@ const scalar = (frontmatter, key) => {
 
 for (const file of files) {
 	const raw = await readFile(path.join(directory, file), "utf8")
-	const slug = file.replace(/\.mdoc$/, "")
+	const slug = file.replace(/\.md$/, "")
 	const frontmatter = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ""
 
 	if (!frontmatter) {

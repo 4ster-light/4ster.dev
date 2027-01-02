@@ -1,11 +1,10 @@
+import { Marked, type RendererObject, type Token, type Tokens } from "marked"
+import markedAlert from "marked-alert"
 import {
-	Marked,
-	type RendererObject,
-	type Token,
-	type TokenizerExtension,
-	type Tokens
-} from "marked"
-import { gfmHeadingId, resetHeadings } from "marked-gfm-heading-id"
+	getHeadingList,
+	gfmHeadingId,
+	resetHeadings
+} from "marked-gfm-heading-id"
 import {
 	type BundledLanguage,
 	bundledLanguages,
@@ -13,6 +12,35 @@ import {
 	createJavaScriptRegexEngine,
 	type Highlighter
 } from "shiki"
+
+export interface RenderedHeading {
+	id: string
+	level: number
+	text: string
+}
+
+export interface RenderedMarkdown {
+	html: string
+	headings: RenderedHeading[]
+}
+
+export interface RenderOptions {
+	/**
+	 * Optional hook to replace the HTML for an image. Receives the first image
+	 * in the document with `priority: true`. Return `undefined` to fall back to
+	 * a plain lazy-loaded `<img>`.
+	 */
+	resolveImage?: (
+		token: Tokens.Image,
+		priority: boolean
+	) => Promise<string | undefined> | string | undefined
+	/**
+	 * Optional hook to rewrite link/image destinations before rendering. Used
+	 * for READMEs to resolve repo-relative paths against GitHub. Returning
+	 * `undefined` leaves the URL unchanged.
+	 */
+	rewriteUrl?: (href: string, kind: "link" | "image") => string | undefined
+}
 
 // Shiki highlighter singleton. Only `plaintext` is preloaded; every other
 // language is lazy-loaded on demand from shiki's bundled grammars, so any
@@ -51,70 +79,6 @@ function langId(lang?: string): BundledLanguage | undefined {
 	return id && id in bundledLanguages ? (id as BundledLanguage) : undefined
 }
 
-const MARKDOC_TABLE_RULE =
-	/^[ \t]{0,3}\{%\s*table(?:\s[^%]*)?%\}[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]{0,3}\{%\s*\/table\s*%\}[ \t]*(?:\r?\n|$)/
-
-function parseMarkdocTableRow(block: string): string[] {
-	const cells: string[] = []
-	for (const line of block.split(/\r?\n/)) {
-		const itemMatch = line.match(/^[ \t]{0,3}[-*+](?:[ \t]+(.*)|[ \t]*)$/)
-		if (itemMatch) {
-			cells.push((itemMatch[1] ?? "").trim())
-		} else if (cells.length > 0 && line.trim().length > 0) {
-			cells[cells.length - 1] = `${cells[cells.length - 1]}\n${line.trim()}`
-		}
-	}
-	return cells
-}
-
-// Keystatic uses Markdoc fields, so tables authored in the CMS are serialized
-// with Markdoc `{% table %} ... {% /table %}` tags rather than GFM pipe tables.
-// Tokenize them into standard Marked `table` tokens so URL rewriting, image
-// resolution, inline code styling, and table rendering behave identically.
-const markdocTableExtension: TokenizerExtension = {
-	name: "markdocTable",
-	level: "block",
-	start(src) {
-		return src.match(/\{%\s*table(?:\s[^%]*)?%\}/)?.index
-	},
-	tokenizer(src) {
-		const match = MARKDOC_TABLE_RULE.exec(src)
-		if (!match) return undefined
-
-		const body = match[1].replace(/^(?:[ \t]*\r?\n)+|(?:[ \t]*\r?\n)+$/g, "")
-		const sections = body.split(/^[ \t]{0,3}---+[ \t]*$/m)
-		const headerTexts = parseMarkdocTableRow(sections[0] ?? "")
-		const rowTexts = sections
-			.slice(1)
-			.map(parseMarkdocTableRow)
-			.filter((cells) => cells.length > 0)
-
-		if (headerTexts.length === 0 && rowTexts.length === 0) return undefined
-
-		const columnCount = Math.max(
-			headerTexts.length,
-			...rowTexts.map((row) => row.length)
-		)
-		const align = Array<"center" | "left" | "right" | null>(columnCount).fill(
-			null
-		)
-		const toCell = (text: string, header: boolean): Tokens.TableCell => ({
-			text,
-			tokens: this.lexer.inlineTokens(text),
-			header,
-			align: null
-		})
-
-		return {
-			type: "table",
-			raw: match[0],
-			align,
-			header: headerTexts.map((text) => toCell(text, true)),
-			rows: rowTexts.map((row) => row.map((text) => toCell(text, false)))
-		} satisfies Tokens.Table
-	}
-}
-
 function escapeHtml(value: string): string {
 	return value
 		.replace(/&/g, "&amp;")
@@ -122,6 +86,33 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, "&#39;")
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;")
+}
+
+function decodeHtmlEntities(value: string): string {
+	return value.replace(
+		/&(#(?:\d+)|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi,
+		(match, entity: string) => {
+			const lower = entity.toLowerCase()
+			if (lower === "amp") return "&"
+			if (lower === "lt") return "<"
+			if (lower === "gt") return ">"
+			if (lower === "quot") return '"'
+			if (lower === "apos") return "'"
+			if (lower.startsWith("#x")) {
+				const code = Number.parseInt(lower.slice(2), 16)
+				return Number.isNaN(code) ? match : String.fromCodePoint(code)
+			}
+			if (lower.startsWith("#")) {
+				const code = Number.parseInt(lower.slice(1), 10)
+				return Number.isNaN(code) ? match : String.fromCodePoint(code)
+			}
+			return match
+		}
+	)
+}
+
+function plainHeadingText(html: string): string {
+	return decodeHtmlEntities(html.replace(/<[^>]*>/g, "")).trim()
 }
 
 function renderPlainImage(token: Tokens.Image, priority = false): string {
@@ -133,12 +124,55 @@ function renderPlainImage(token: Tokens.Image, priority = false): string {
 	return `<img src="${escapeHtml(token.href)}" alt="${alt}"${loading} decoding="async"${title}>`
 }
 
+function rewriteSrcset(
+	srcset: string,
+	rewriteUrl: (href: string, kind: "link" | "image") => string | undefined
+): string {
+	let index = 0
+	let changed = false
+	let result = ""
+
+	while (index < srcset.length) {
+		const wsStart = index
+		while (index < srcset.length && /\s/.test(srcset[index] ?? "")) index += 1
+		result += srcset.slice(wsStart, index)
+		if (index >= srcset.length) break
+
+		const urlStart = index
+		while (index < srcset.length && !/\s/.test(srcset[index] ?? "")) index += 1
+		const rawToken = srcset.slice(urlStart, index)
+
+		let url = rawToken
+		let suffix = ""
+		if (rawToken.endsWith(",")) {
+			const trimmed = rawToken.replace(/,+$/, "")
+			suffix = rawToken.slice(trimmed.length)
+			url = trimmed
+		} else {
+			const descStart = index
+			while (index < srcset.length && srcset[index] !== ",") index += 1
+			if (index < srcset.length && srcset[index] === ",") index += 1
+			suffix = srcset.slice(descStart, index)
+		}
+
+		const rewritten = url ? rewriteUrl(url, "image") : undefined
+		if (rewritten) {
+			changed = true
+			result += rewritten + suffix
+		} else {
+			result += url + suffix
+		}
+	}
+
+	return changed ? result : srcset
+}
+
 function rewriteHtmlUrls(
 	html: string,
 	rewriteUrl: (href: string, kind: "link" | "image") => string | undefined
 ): string {
 	return html.replace(
-		/\b(src|href)\s*=\s*("([^"]*)"|'([^']*)')/gi,
+		/\b(srcset|src|href)\s*=\s*("([^"]*)"|'([^']*)')/gi,
 		(
 			match,
 			attribute: string,
@@ -148,11 +182,12 @@ function rewriteHtmlUrls(
 		) => {
 			const value = doubleQuoted ?? singleQuoted ?? ""
 			if (!value) return match
-			const rewritten = rewriteUrl(
-				value,
-				attribute.toLowerCase() === "src" ? "image" : "link"
-			)
-			if (!rewritten) return match
+			const attr = attribute.toLowerCase()
+			const rewritten =
+				attr === "srcset"
+					? rewriteSrcset(value, rewriteUrl)
+					: rewriteUrl(value, attr === "src" ? "image" : "link")
+			if (!rewritten || rewritten === value) return match
 			const quote = doubleQuoted !== undefined ? '"' : "'"
 			return `${attribute}=${quote}${rewritten}${quote}`
 		}
@@ -189,44 +224,43 @@ function normalizeHighlightedCode(html: string): string {
 	})
 }
 
-/** Class-based Markdown pipeline around Marked + Shiki; methods stay composable. */
+/** Class-based GFM Markdown pipeline around Marked + Shiki. */
 export class MarkdownRenderer {
 	constructor(private readonly highlighter: Highlighter) {}
 
-	async render(
+	async render(markdown: string, options: RenderOptions = {}): Promise<string> {
+		const { html } = await this.renderDocument(markdown, options)
+		return html
+	}
+
+	async renderDocument(
 		markdown: string,
-		options: {
-			/**
-			 * Optional hook to replace the HTML for an image. Receives the first image
-			 * in the document with `priority: true`. Return `undefined` to fall back to
-			 * a plain lazy-loaded `<img>`.
-			 */
-			resolveImage?: (
-				token: Tokens.Image,
-				priority: boolean
-			) => Promise<string | undefined> | string | undefined
-			/**
-			 * Optional hook to rewrite link/image destinations before rendering. Used
-			 * for READMEs to resolve repo-relative paths against GitHub. Returning
-			 * `undefined` leaves the URL unchanged.
-			 */
-			rewriteUrl?: (href: string, kind: "link" | "image") => string | undefined
-		} = {}
-	): Promise<string> {
+		options: RenderOptions = {}
+	): Promise<RenderedMarkdown> {
 		const imageHtml = new Map<string, string>()
-		const marked = new Marked(gfmHeadingId(), {
-			renderer: this.createRenderer(imageHtml),
-			extensions: [markdocTableExtension]
+		const marked = new Marked(gfmHeadingId(), markedAlert(), {
+			renderer: this.createRenderer(imageHtml)
 		})
 		const tokens = marked.lexer(markdown)
+		if (marked.defaults.walkTokens) {
+			marked.walkTokens(tokens, marked.defaults.walkTokens)
+		}
 		if (options.rewriteUrl) rewriteTokenUrls(tokens, options.rewriteUrl)
 		await this.preloadLanguages(tokens)
 		await this.resolveImages(tokens, imageHtml, options.resolveImage)
 
 		// Parsing from mutated tokens preserves URL rewrites; reset the heading
 		// slugger that `parse()` would normally reset in its preprocess hook.
+		// Reset, parse, and collect synchronously so concurrent renders cannot
+		// interleave on `marked-gfm-heading-id`'s shared heading list.
 		resetHeadings()
-		return marked.parser(tokens)
+		const html = marked.parser(tokens)
+		const headings: RenderedHeading[] = getHeadingList().map((heading) => ({
+			id: heading.id,
+			level: heading.level,
+			text: plainHeadingText(heading.text)
+		}))
+		return { html, headings }
 	}
 
 	private createRenderer(imageHtml: Map<string, string>): RendererObject {

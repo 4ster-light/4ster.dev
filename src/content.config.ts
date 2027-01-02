@@ -3,13 +3,13 @@ import { glob } from "astro/loaders"
 import { z } from "astro/zod"
 
 const postsCollection = defineCollection({
-	// Markdoc registers `.mdoc` as a content entry type, and the glob loader
-	// renders it through that entry type. IDs drop the extension so they stay
-	// URL-friendly (`hello-world.mdoc` → `hello-world`).
+	// Posts are standard GFM `.md` files (Keystatic uses `fields.mdx` with
+	// `extension: "md"`). IDs drop the extension so they stay URL-friendly
+	// (`hello-world.md` → `hello-world`).
 	loader: glob({
-		pattern: "**/*.mdoc",
+		pattern: "**/*.md",
 		base: "./src/content/posts",
-		generateId: ({ entry }) => entry.replace(/\.mdoc$/, "")
+		generateId: ({ entry }) => entry.replace(/\.md$/, "")
 	}),
 	schema: z.object({
 		title: z.string(),

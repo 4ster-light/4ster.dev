@@ -1,4 +1,5 @@
 import type { CollectionEntry } from "astro:content"
+import type { RenderedHeading } from "./marked.ts"
 import type { Lang } from "./site.ts"
 import type { FeedPost } from "./syndication.ts"
 
@@ -41,31 +42,18 @@ export const findTranslation = (
 	)
 }
 
-export function extractHeadings(html: string): {
-	html: string
-	items: { id: string; level: number; text: string }[]
-} {
-	const items: { id: string; level: number; text: string }[] = []
-	const headingRegex = /<(h[2-4])(.*?)>(.*?)<\/\1>/gi
-	const modifiedHtml = html.replace(
-		headingRegex,
-		(match, tag, attrs, content) => {
-			const level = parseInt(tag[1], 10)
-			const text = content.replace(/<[^>]*>/g, "")
-			const id = text
-				.toLowerCase()
-				.replace(/[^\w\s-]/g, "")
-				.replace(/\s+/g, "-")
-				.replace(/-+/g, "-")
-				.trim()
-
-			items.push({ id, level, text })
-
-			const hasId = attrs.includes("id=")
-			if (hasId) return match
-			return `<${tag} id="${id}"${attrs}>${content}</${tag}>`
-		}
-	)
-
-	return { html: modifiedHtml, items }
+export interface TocItem {
+	depth: number
+	slug: string
+	text: string
 }
+
+/** Filters rendered headings down to the h2–h4 entries shown in the TOC. */
+export const tocHeadings = (headings: RenderedHeading[]): TocItem[] =>
+	headings
+		.filter((heading) => heading.level >= 2 && heading.level <= 4)
+		.map((heading) => ({
+			depth: heading.level,
+			slug: heading.id,
+			text: heading.text
+		}))

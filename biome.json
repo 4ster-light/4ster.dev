@@ -6,7 +6,11 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": ["**", "!!**/worker-configuration.d.ts"]
+		"includes": [
+			"**",
+			"!!**/worker-configuration.d.ts",
+			"!!**/src/content/posts"
+		]
 	},
 	"formatter": {
 		"enabled": true,

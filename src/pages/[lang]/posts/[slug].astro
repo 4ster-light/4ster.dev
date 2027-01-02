@@ -10,7 +10,7 @@ import loveIcon from "../../../icons/Love.svg?url"
 import BaseLayout from "../../../layouts/BaseLayout.astro"
 import { markdownRenderer } from "../../../lib/marked.ts"
 import { resolvePostImage } from "../../../lib/post-images.ts"
-import { extractHeadings, interactionKey } from "../../../lib/posts.ts"
+import { interactionKey, tocHeadings } from "../../../lib/posts.ts"
 import { ui } from "../../../lib/presentation.ts"
 import site, {
 	blogPath,
@@ -50,11 +50,10 @@ const translatedPost = post.data.translationKey
 		)
 	: undefined
 
-const parsed = extractHeadings(
-	await markdownRenderer.render(post.body || "", {
-		resolveImage: resolvePostImage
-	})
-)
+const rendered = await markdownRenderer.renderDocument(post.body || "", {
+	resolveImage: resolvePostImage
+})
+const tocItems = tocHeadings(rendered.headings)
 const recentPosts = allPosts
 	.filter(
 		(entry) =>
@@ -151,20 +150,12 @@ const olderPost =
 	<div class="divider my-10"></div>
 
 	<div class="grid grid-cols-1 lg:grid-cols-6 gap-8">
-		<main class="-mt-6 prose lg:col-span-4" set:html={parsed.html} />
+		<main class="-mt-6 prose lg:col-span-4" set:html={rendered.html} />
 
 		<div
 			class="lg:col-span-2 lg:border-l lg:border-base-300 lg:pl-8 hidden lg:block"
 		>
-			<TocSidebar
-				items={parsed.items.map((item) => ({
-					depth: item.level,
-					slug: item.id,
-					text: item.text
-				}))}
-				{recentPosts}
-				{lang}
-			/>
+			<TocSidebar items={tocItems} {recentPosts} {lang} />
 		</div>
 	</div>
 
@@ -268,46 +259,3 @@ const olderPost =
 		</ButtonLink>
 	</footer>
 </BaseLayout>
-
-<script>
-const enhanceCodeBlocks = () => {
-	const blocks = document.querySelectorAll<HTMLElement>(".shiki-wrapper")
-	for (const wrapper of blocks) {
-		if (wrapper.querySelector(".code-copy")) continue
-
-		const button = document.createElement("button")
-		button.type = "button"
-		button.className = "code-copy"
-		button.textContent = "Copy"
-		button.setAttribute("aria-label", "Copy code to clipboard")
-
-		button.addEventListener("click", async () => {
-			const lines = Array.from(
-				wrapper.querySelectorAll<HTMLElement>("code .line")
-			)
-			const text = lines
-				.map((line) => {
-					const clone = line.cloneNode(true) as HTMLElement
-					clone.querySelector(".line-number")?.remove()
-					return clone.textContent ?? ""
-				})
-				.join("\n")
-
-			try {
-				await navigator.clipboard.writeText(text)
-				button.textContent = "Copied"
-			} catch (_error) {
-				button.textContent = "Error"
-			}
-			window.setTimeout(() => {
-				button.textContent = "Copy"
-			}, 1500)
-		})
-
-		wrapper.appendChild(button)
-	}
-}
-
-document.addEventListener("astro:page-load", enhanceCodeBlocks)
-enhanceCodeBlocks()
-</script>

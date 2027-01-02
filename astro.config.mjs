@@ -1,5 +1,4 @@
 import cloudflare from "@astrojs/cloudflare"
-import markdoc from "@astrojs/markdoc"
 import react from "@astrojs/react"
 import keystatic from "@keystatic/astro"
 import tailwindcss from "@tailwindcss/vite"
@@ -21,7 +20,7 @@ const isolateNonDevCache = {
 
 export default defineConfig({
 	site: "https://4ster.dev",
-	integrations: [isolateNonDevCache, react(), markdoc(), keystatic()],
+	integrations: [isolateNonDevCache, react(), keystatic()],
 	// Post pages are prerendered, so images are optimized with Sharp at build
 	// time and served as pre-compiled static assets at runtime.
 	adapter: cloudflare({ imageService: "compile" }),

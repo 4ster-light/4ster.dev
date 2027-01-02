@@ -40,8 +40,9 @@ export default config({
 					label: "Preview",
 					defaultValue: false
 				}),
-				body: fields.markdoc({
+				body: fields.mdx({
 					label: "Body",
+					extension: "md",
 					options: {
 						// Files live in src/assets so the build can optimize them; the
 						// markdown keeps using the clean /uploads/... URLs, which

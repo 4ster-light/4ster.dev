@@ -64,8 +64,9 @@ in READMEs) are rendered as plain lazy-loaded `<img>` tags.
 
 ### Example
 
-```mdoc
+```md
 ---
+
 title: "Hello World!"
 description: "..."
 date: 2024-12-01

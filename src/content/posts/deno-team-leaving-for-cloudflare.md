@@ -31,10 +31,9 @@ In Deno's own blog post, which is a rather short 2min read time statement, we ca
 
 Everyone is entitled to their own opinion regarding software ecosystems and plurality, this entire post is subjective from my part, but that precise quote is the part I find most concerning for a number of reasons.
 
-<blockquote class="twitter-tweet" data-theme="dark"><p lang="en" dir="ltr">We are excited to announce that Deno is joining Cloudflare!
-
-https://t.co/hC5HOUb8t4</p>— Deno (@deno_land) <a href="https://x.com/deno_land/status/2108543358197207048?ref_src=twsrc%5Etfw">October 9, 2026</a></blockquote>
-<script async src="https://platform.x.com/widgets.js" charset="utf-8"></script>
+> We are excited to announce that Deno is joining Cloudflare!
+>
+> — [Deno (@deno_land), October 9, 2026](https://x.com/deno_land/status/2108543358197207048)
 
 ## The pattern
 

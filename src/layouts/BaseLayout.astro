@@ -280,6 +280,8 @@ const rssMask = svgMaskUrl(rssIcon)
 </html>
 
 <script>
+import { enhanceCodeBlocks } from "../lib/code-copy.ts"
+
 const applyStoredTheme = () => {
 	try {
 		const stored = localStorage.getItem("theme")
@@ -330,8 +332,10 @@ document.addEventListener("astro:after-swap", () => {
 document.addEventListener("astro:page-load", () => {
 	applyStoredTheme()
 	updateThemeToggle()
+	enhanceCodeBlocks()
 })
 
 applyStoredTheme()
 updateThemeToggle()
+enhanceCodeBlocks()
 </script>

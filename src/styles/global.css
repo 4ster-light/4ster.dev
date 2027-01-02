@@ -306,6 +306,62 @@ p a {
 		@apply content-none;
 	}
 
+	.markdown-alert {
+		--alert-color: var(--color-info);
+		margin-block: 1rem;
+		border-left: 2px solid var(--alert-color);
+		background-color: color-mix(in oklab, var(--alert-color) 8%, transparent);
+		padding: 0.75rem 1rem;
+		border-radius: 0;
+	}
+
+	.markdown-alert > :first-child {
+		margin-top: 0;
+	}
+
+	.markdown-alert > :last-child {
+		margin-bottom: 0;
+	}
+
+	.markdown-alert-title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--alert-color);
+	}
+
+	.markdown-alert-title .octicon {
+		flex-shrink: 0;
+		margin: 0;
+		fill: currentColor;
+	}
+
+	.markdown-alert-note {
+		--alert-color: var(--color-info);
+	}
+
+	.markdown-alert-tip {
+		--alert-color: var(--color-success);
+	}
+
+	.markdown-alert-important {
+		--alert-color: var(--alert-important, #b197fc);
+	}
+
+	.markdown-alert-warning {
+		--alert-color: var(--color-warning);
+	}
+
+	.markdown-alert-caution {
+		--alert-color: var(--color-error);
+	}
+
 	img,
 	video {
 		@apply rounded-none border border-base-300;
@@ -336,7 +392,7 @@ p a {
 	}
 
 	.shiki-wrapper pre {
-		@apply p-4 border border-base-content/10 m-0 rounded-none shadow-none overflow-x-auto;
+		@apply p-4 pr-16 border border-base-content/10 m-0 rounded-none shadow-none overflow-x-auto;
 		background-color: #121212;
 		line-height: 1.25;
 		font-size: 1rem;
@@ -408,6 +464,10 @@ p a {
 	display: block;
 }
 
+[data-theme="teal_light"] {
+	--alert-important: #6d4fc2;
+}
+
 [data-theme="teal_light"] .theme-icon-sun {
 	display: none;
 }
@@ -417,6 +477,10 @@ p a {
 }
 
 @media (prefers-color-scheme: light) {
+	:root:not([data-theme]) {
+		--alert-important: #6d4fc2;
+	}
+
 	:root:not([data-theme]) .theme-icon-sun {
 		display: none;
 	}
@@ -427,17 +491,51 @@ p a {
 }
 
 /* Copy-to-clipboard control injected into highlighted code blocks. */
-.code-copy {
-	@apply absolute top-2 right-2 z-10 rounded-none border border-white/15 bg-white/10 px-2 py-1 font-mono text-[0.65rem] uppercase tracking-wider text-white/80 opacity-60 backdrop-blur transition;
+.code-copy-wrap {
+	@apply absolute top-2 right-2 z-10 inline-flex items-center gap-1.5;
 }
 
-.shiki-wrapper:hover .code-copy,
-.code-copy:focus-visible {
-	@apply opacity-100;
+.code-copy {
+	@apply rounded-none border border-white/15 bg-[#121212]/90 px-2 py-1 font-mono text-[0.65rem] uppercase tracking-wider text-white/85 backdrop-blur transition;
+	min-block-size: 1.5rem;
+	min-inline-size: 1.5rem;
 }
 
 .code-copy:hover {
-	@apply bg-white/20 text-white;
+	@apply border-white/30 bg-[#1f2730] text-white;
+}
+
+.code-copy[data-copied] {
+	border-color: var(--color-success);
+	color: var(--color-success);
+}
+
+.code-copy[data-failed] {
+	border-color: var(--color-error);
+	color: var(--color-error);
+}
+
+.code-copy-status {
+	@apply pointer-events-none rounded-none border border-white/15 bg-[#121212]/95 px-2 py-1 font-mono text-[0.65rem] uppercase tracking-wider text-white/90 opacity-0 transition-opacity;
+	order: -1;
+}
+
+.code-copy:is([data-copied], [data-failed]) + .code-copy-status {
+	opacity: 1;
+}
+
+@media (hover: hover) {
+	.code-copy {
+		opacity: 0;
+	}
+
+	.code-copy:focus-visible,
+	.code-copy[data-copied],
+	.code-copy[data-failed],
+	.shiki-wrapper:hover .code-copy,
+	.shiki-wrapper:focus-within .code-copy {
+		opacity: 1;
+	}
 }
 
 /* Hide the browser's built-in clear icon when using our custom clear button. */
