@@ -13,7 +13,7 @@ tags:
   - open-source
   - developer-experience
 sources: []
-is-preview: true
+is-preview: false
 ---
 On December 6, 2025, I pushed the initial commit of **Sentinel**, a lightweight, language-agnostic local process runner written in Python. Just over a year and 305 commits later, on December 27, 2026, I tagged **v1.0.0** (17 releases and 2 release candidates, 19 git tags in total). I built it alongside my first year of Computer Engineering because I wanted to take a project past the prototype stage and deal with process groups, PID reuse, concurrent state writes, mutation testing, and real package distribution across PyPI, Nix, Fedora COPR, and GitHub Releases.
 
@@ -49,7 +49,7 @@ Sentinel sits in the local workflow between a plain terminal tab and `systemd`. 
 
 People regularly ask why I wrote a process runner in Python instead of Go or Rust.
 
-If my main goal had been a single static binary with minimal idle memory, Go or Rust would have made sense. I picked Python (targeting `>=3.14` for PEP 695/758 syntax and clean `uv`/Fedora 44+ packaging, a compatibility trade-off I revisit at the end) for two practical reasons:
+If my main goal had been a single static binary with minimal idle memory, Go or Rust would have made sense. I picked Python (targeting `>=3.14` for PEP 695/758 syntax and clean `uv`/Fedora 44+ packaging, a compatibility trade-off I revisit at the end) for three practical reasons:
 
 1. **Fast architectural changes.** Across 17 releases, the hard problems were state transitions and OS semantics, while CPU throughput was never a bottleneck. Being able to reorganize the whole package layout in an afternoon mattered while the design was still moving.
 2. **Direct access to POSIX primitives.** Advisory locks (`fcntl.flock`), process groups (`os.killpg`), atomic renames (`os.replace`), and `/proc` inspection via `psutil` are kernel interfaces. Calling them from Python still forces you to deal with real kernel behavior, while keeping the runtime dependency list down to four packages: `psutil`, `pyyaml`, `rich`, and `typer`.
@@ -201,7 +201,10 @@ Then I piped the generated output into `systemd-analyze verify` on a real Linux 
 
 ## Testing Beyond Line Coverage: Mutation Testing
 
-By `v1.0.0`, the repository sits at 4,187 lines of Python under `src/` (47 files) and 10,202 lines of tests under `tests/` (64 files), running 822 tests in parallel with `pytest-xdist` (which in my current 14 thread Intel Core Ultra 225U brought down the test execution times from 90+ seconds to below 20 conssitently) and hitting **99.30% line coverage** against an 85% hard floor.![Side by side test run comparison before and after parallelisation](/uploads/sentinel-v1-0-0-a-year-of-building-a-process-orchestrator/Captura%20de%20pantalla_20261125_213627.png)
+By `v1.0.0`, the repository sits at 4,187 lines of Python under `src/` (47 files) and 10,202 lines of tests under `tests/` (64 files), running 822 tests in parallel with `pytest-xdist` (which in my current 14 thread Intel Core Ultra 225U brought down the test execution times from 90+ seconds to below 20 consistently) and hitting **99.30% line coverage** against an 85% hard floor.
+
+![Test run comparison before and after parallelisation](/uploads/sentinel-v1-0-0-a-year-of-building-a-process-orchestrator/Captura%20de%20pantalla_20261125_213627.png)
+*Test suite runtime before and after enabling `pytest-xdist` across 14 threads (92.25 s down to 16.78 s).*
 
 Line coverage only tells you a line ran during `pytest`; it says nothing about whether an assertion checked what that line computed. Right after the scope trim brought coverage to 99.13%, I ran `mutmut` (configured with `process_isolation = "forkserver"` because the default fork runner tripped over reaped child processes) across `src/`.
 
