@@ -48,7 +48,7 @@
 		"marked-gfm-heading-id": "^4.1.5",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
-		"shiki": "^1.29.2",
+		"shiki": "^4.8.3",
 		"tailwindcss": "^4.3.5"
 	},
 	"devDependencies": {
