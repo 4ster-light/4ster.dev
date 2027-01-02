@@ -27,7 +27,6 @@ const site = {
 	url: "/",
 	baseUrl,
 	ogImage: "/og.png",
-	substack: "https://4sterlight.substack.com",
 	bio: "https://bio.4ster.dev",
 	linkedin: "https://www.linkedin.com/in/4ster",
 	github: "https://github.com/4ster-light",

@@ -2,6 +2,12 @@ import { defineCollection } from "astro:content"
 import { glob } from "astro/loaders"
 import { z } from "astro/zod"
 
+const sourceSchema = z.object({
+	title: z.string(),
+	url: z.url(),
+	publisher: z.string().optional()
+})
+
 const postsCollection = defineCollection({
 	// Posts are standard GFM `.md` files (Keystatic uses `fields.mdx` with
 	// `extension: "md"`). IDs drop the extension so they stay URL-friendly
@@ -18,6 +24,7 @@ const postsCollection = defineCollection({
 		lang: z.enum(["en", "es"]).default("en"),
 		translationKey: z.string().optional(),
 		tags: z.array(z.string()).default([]),
+		sources: z.array(sourceSchema).default([]),
 		"is-preview": z.boolean().optional().default(false)
 	})
 })

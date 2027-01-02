@@ -9,6 +9,19 @@ tags:
   - github
   - issue
   - developer-experience
+sources:
+  - title: About immutable releases
+    url: https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases
+    publisher: GitHub Docs
+  - title: Immutable releases are now generally available
+    url: https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/
+    publisher: GitHub Changelog
+  - title: 'semantic-release/semantic-release #4147'
+    url: https://github.com/semantic-release/semantic-release/issues/4147
+    publisher: GitHub
+  - title: Discussion on GitHub immutable releases
+    url: https://news.ycombinator.com/item?id=45772064
+    publisher: Hacker News
 is-preview: false
 ---
 There is a feature on GitHub designed to protect you. Instead, it punishes you, **permanently**, and without appeal. It is called **Immutable Releases**, and if you are reading this because you are currently locked out of your own repository tag, welcome to the club. Pull up a chair. You are not getting that tag back.
@@ -51,13 +64,13 @@ The error message is *actively lying* by pointing to rules that do not exist and
 
 ## The Actual Cause: A Feature GitHub Buried in the Fine Print
 
-GitHub shipped **Immutable Releases** as a general availability feature in October 2025. The pitch is reasonable: once a release is published and marked immutable, its tag and assets cannot be silently swapped out. This is a real supply chain security concern and it is great that they cared to bring a counter-measure.
+GitHub shipped **Immutable Releases** as a general availability feature in October 2025 [2](#source-2). The pitch is reasonable: once a release is published and marked immutable, its tag and assets cannot be silently swapped out. This is a real supply chain security concern and it is great that they cared to bring a counter-measure.
 
-But buried deep in the [documentation](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) is this sentence:
+But buried deep in the [documentation](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) [1](#source-1) is this sentence:
 
 > *If you delete the immutable release, you can delete the tag, but you cannot reuse the same tag* *name.*
 
-And [this one](https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/):
+And [this one](https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/) [2](#source-2):
 
 > *Disabling immutability doesn't affect releases created while it was enabled — they remain* *immutable.*
 
@@ -92,14 +105,9 @@ None of these exist. ***GitHub shipped the lock and forgot to ship the key***.
 
 ## The Community Has Noticed
 
-The `semantic-release` project hit this exact wall in 2026, their automated release tooling kept trying to push a tag that had been used by an immutable release, creating an unrecoverable loop. This is not an edge case. Any CI/CD pipeline that creates and then cleans up releases will eventually walk into this trap.
+The `semantic-release` project hit this exact wall in 2026 [3](#source-3), their automated release tooling kept trying to push a tag that had been used by an immutable release, creating an unrecoverable loop. This is not an edge case. Any CI/CD pipeline that creates and then cleans up releases will eventually walk into this trap.
 
-> [https://github.com/semantic-release/semantic-release/issues/4147](https://github.com/semantic-release/semantic-release/issues/4147)
-
-Community discussion on GitHub's own forums confirms that even the people who *like* immutable
-releases find the lack of a recovery path baffling.
-
-> [https://news.ycombinator.com/item?id=45772064](https://news.ycombinator.com/item?id=45772064)
+Community discussion confirms that even the people who *like* immutable releases find the lack of a recovery path baffling [4](#source-4).
 
 ---
 

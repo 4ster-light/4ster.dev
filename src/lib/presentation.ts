@@ -143,7 +143,10 @@ const UI = {
 			allPosts: "All posts",
 			backToAllPosts: "Back to all posts",
 			sponsor: "Sponsor",
-			switchTo: "Leer en español 🇪🇸"
+			switchTo: "Leer en español 🇪🇸",
+			sources: "Sources",
+			sourceRef: "Source {n}",
+			backToCitation: "Back to text"
 		}
 	},
 	es: {
@@ -171,7 +174,10 @@ const UI = {
 			allPosts: "Todos los artículos",
 			backToAllPosts: "Volver a todos los artículos",
 			sponsor: "Patrocinar",
-			switchTo: "Read in English 🇬🇧"
+			switchTo: "Read in English 🇬🇧",
+			sources: "Fuentes",
+			sourceRef: "Fuente {n}",
+			backToCitation: "Volver al texto"
 		}
 	}
 } satisfies Record<Lang, Record<string, Record<string, string>>>

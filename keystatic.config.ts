@@ -36,6 +36,18 @@ export default config({
 					label: "Tags",
 					itemLabel: (props) => props.value || "Tag"
 				}),
+				sources: fields.array(
+					fields.object({
+						title: fields.text({ label: "Title" }),
+						url: fields.url({ label: "URL" }),
+						publisher: fields.text({ label: "Publisher / Author (optional)" })
+					}),
+					{
+						label: "Sources",
+						itemLabel: (props) =>
+							props.fields.title.value || props.fields.url.value || "Source"
+					}
+				),
 				"is-preview": fields.checkbox({
 					label: "Preview",
 					defaultValue: false

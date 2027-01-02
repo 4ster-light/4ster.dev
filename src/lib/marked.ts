@@ -22,6 +22,8 @@ export interface RenderedHeading {
 export interface RenderedMarkdown {
 	html: string
 	headings: RenderedHeading[]
+	/** Maps 1-based source number to citation anchor IDs in document order. */
+	citations: Record<number, string[]>
 }
 
 export interface RenderOptions {
@@ -40,6 +42,101 @@ export interface RenderOptions {
 	 * `undefined` leaves the URL unchanged.
 	 */
 	rewriteUrl?: (href: string, kind: "link" | "image") => string | undefined
+	/**
+	 * Pair a standalone image with an immediately following italic-only caption
+	 * into a semantic `<figure>` / `<figcaption>`.
+	 */
+	figureCaptions?: boolean
+	/**
+	 * Convert Markdown anchor links targeting `#source-<n>` (e.g. `[1](#source-1)`)
+	 * into superscript citation links with unique backlink anchors.
+	 */
+	sourceCitations?: boolean
+	/** Optional accessible label builder for source citation links. */
+	citationLabel?: (index: number) => string
+}
+
+interface FigureToken {
+	type: "figure"
+	raw: string
+	image: Tokens.Image
+	captionTokens: Token[]
+}
+
+function standaloneImage(token: Token): Tokens.Image | undefined {
+	if (token.type !== "paragraph") return undefined
+	const paragraph = token as Tokens.Paragraph
+	if (paragraph.tokens.length !== 1) return undefined
+	const [only] = paragraph.tokens
+	return only?.type === "image" ? (only as Tokens.Image) : undefined
+}
+
+function standaloneCaption(token: Token): Token[] | undefined {
+	if (token.type !== "paragraph") return undefined
+	const paragraph = token as Tokens.Paragraph
+	if (paragraph.tokens.length !== 1) return undefined
+	const [only] = paragraph.tokens
+	return only?.type === "em" ? ((only as Tokens.Em).tokens ?? []) : undefined
+}
+
+function inlineImageWithCaption(
+	token: Token
+): { image: Tokens.Image; captionTokens: Token[] } | undefined {
+	if (token.type !== "paragraph") return undefined
+	const paragraph = token as Tokens.Paragraph
+	if (paragraph.tokens.length !== 3) return undefined
+	const [first, middle, last] = paragraph.tokens
+	if (first?.type !== "image" || last?.type !== "em") return undefined
+	const isLineBreak =
+		middle?.type === "br" ||
+		(middle?.type === "text" && /^\s*\n\s*$/.test((middle as Tokens.Text).raw))
+	if (!isLineBreak) return undefined
+	return {
+		image: first as Tokens.Image,
+		captionTokens: (last as Tokens.Em).tokens ?? []
+	}
+}
+
+function pairFigureCaptions(tokens: Token[]): Token[] {
+	const result: Token[] = []
+	for (let index = 0; index < tokens.length; index += 1) {
+		const current = tokens[index]
+		if (!current) continue
+
+		const inlinePair = inlineImageWithCaption(current)
+		if (inlinePair) {
+			result.push({
+				type: "figure",
+				raw: current.raw,
+				image: inlinePair.image,
+				captionTokens: inlinePair.captionTokens
+			} satisfies FigureToken)
+			continue
+		}
+
+		const image = standaloneImage(current)
+		if (image) {
+			let nextIndex = index + 1
+			while (nextIndex < tokens.length && tokens[nextIndex]?.type === "space") {
+				nextIndex += 1
+			}
+			const next = tokens[nextIndex]
+			const captionTokens = next ? standaloneCaption(next) : undefined
+			if (next && captionTokens) {
+				result.push({
+					type: "figure",
+					raw: current.raw + next.raw,
+					image,
+					captionTokens
+				} satisfies FigureToken)
+				index = nextIndex
+				continue
+			}
+		}
+
+		result.push(current)
+	}
+	return result
 }
 
 // Shiki highlighter singleton. Only `plaintext` is preloaded; every other
@@ -238,8 +335,22 @@ export class MarkdownRenderer {
 		options: RenderOptions = {}
 	): Promise<RenderedMarkdown> {
 		const imageHtml = new Map<string, string>()
+		const citations: Record<number, string[]> = {}
 		const marked = new Marked(gfmHeadingId(), markedAlert(), {
-			renderer: this.createRenderer(imageHtml)
+			renderer: this.createRenderer(imageHtml, citations, options),
+			extensions: [
+				{
+					name: "figure",
+					level: "block",
+					renderer(token) {
+						const figure = token as unknown as FigureToken
+						const image =
+							imageHtml.get(figure.image.href) ?? renderPlainImage(figure.image)
+						const caption = this.parser.parseInline(figure.captionTokens)
+						return `<figure>${image}<figcaption>${caption}</figcaption></figure>\n`
+					}
+				}
+			]
 		})
 		const tokens = marked.lexer(markdown)
 		if (marked.defaults.walkTokens) {
@@ -248,27 +359,56 @@ export class MarkdownRenderer {
 		if (options.rewriteUrl) rewriteTokenUrls(tokens, options.rewriteUrl)
 		await this.preloadLanguages(tokens)
 		await this.resolveImages(tokens, imageHtml, options.resolveImage)
+		const renderTokens = options.figureCaptions
+			? pairFigureCaptions(tokens)
+			: tokens
 
 		// Parsing from mutated tokens preserves URL rewrites; reset the heading
 		// slugger that `parse()` would normally reset in its preprocess hook.
 		// Reset, parse, and collect synchronously so concurrent renders cannot
 		// interleave on `marked-gfm-heading-id`'s shared heading list.
 		resetHeadings()
-		const html = marked.parser(tokens)
+		const html = marked.parser(renderTokens)
 		const headings: RenderedHeading[] = getHeadingList().map((heading) => ({
 			id: heading.id,
 			level: heading.level,
 			text: plainHeadingText(heading.text)
 		}))
-		return { html, headings }
+		return { html, headings, citations }
 	}
 
-	private createRenderer(imageHtml: Map<string, string>): RendererObject {
+	private createRenderer(
+		imageHtml: Map<string, string>,
+		citations: Record<number, string[]>,
+		options: RenderOptions
+	): RendererObject {
+		const sourceCitationPattern = /^#source-([1-9]\d*)$/
 		return {
 			codespan: (token) =>
 				`<code class="shiki-inline">${escapeHtml(token.text)}</code>`,
 			code: (token) => this.renderCode(token),
 			image: (token) => imageHtml.get(token.href) ?? renderPlainImage(token),
+			link(token) {
+				if (options.sourceCitations) {
+					const match = token.href.match(sourceCitationPattern)
+					if (match) {
+						const sourceNumber = Number.parseInt(match[1] ?? "0", 10)
+						const refs = citations[sourceNumber] ?? []
+						const citeId = `cite-${sourceNumber}-${refs.length + 1}`
+						refs.push(citeId)
+						citations[sourceNumber] = refs
+						const text = this.parser
+							.parseInline(token.tokens)
+							.replace(/^\[|\]$/g, "")
+						const label =
+							options.citationLabel?.(sourceNumber) ?? `Source ${sourceNumber}`
+						return `<sup class="source-ref"><a id="${citeId}" href="#source-${sourceNumber}" aria-label="${escapeHtml(label)}">[${text}]</a></sup>`
+					}
+				}
+				const text = this.parser.parseInline(token.tokens)
+				const title = token.title ? ` title="${escapeHtml(token.title)}"` : ""
+				return `<a href="${escapeHtml(token.href)}"${title}>${text}</a>`
+			},
 			table(token) {
 				const renderCell = (cell: Tokens.TableCell): string => {
 					const tag = cell.header ? "th" : "td"

@@ -4,6 +4,7 @@ import ButtonLink from "../../../components/ButtonLink.astro"
 import EngagementConsent from "../../../components/EngagementConsent.astro"
 import PostInteractions from "../../../components/PostInteractions.astro"
 import PostMeta from "../../../components/PostMeta.astro"
+import PostSources from "../../../components/PostSources.astro"
 import TocSidebar from "../../../components/TocSidebar.astro"
 import leftArrowsIcon from "../../../icons/LeftArrows.svg?url"
 import loveIcon from "../../../icons/Love.svg?url"
@@ -50,10 +51,20 @@ const translatedPost = post.data.translationKey
 		)
 	: undefined
 
+const strings = ui(lang)
 const rendered = await markdownRenderer.renderDocument(post.body || "", {
-	resolveImage: resolvePostImage
+	resolveImage: resolvePostImage,
+	figureCaptions: true,
+	sourceCitations: true,
+	citationLabel: (index) => strings.post.sourceRef.replace("{n}", String(index))
 })
-const tocItems = tocHeadings(rendered.headings)
+const sources = post.data.sources ?? []
+const tocItems = [
+	...tocHeadings(rendered.headings),
+	...(sources.length > 0
+		? [{ depth: 2, slug: "sources", text: strings.post.sources }]
+		: [])
+]
 const recentPosts = allPosts
 	.filter(
 		(entry) =>
@@ -69,7 +80,6 @@ const recentPosts = allPosts
 		lang: entry.data.lang || "en"
 	}))
 
-const strings = ui(lang)
 const switchLabel = strings.post.switchTo
 const switchHref = translatedPost
 	? postPath(translatedPost.data.lang, translatedPost.id)
@@ -150,7 +160,10 @@ const olderPost =
 	<div class="divider my-10"></div>
 
 	<div class="grid grid-cols-1 lg:grid-cols-6 gap-8">
-		<main class="-mt-6 prose lg:col-span-4" set:html={rendered.html} />
+		<main class="-mt-6 lg:col-span-4">
+			<div class="prose" set:html={rendered.html} />
+			<PostSources {sources} citations={rendered.citations} {lang} />
+		</main>
 
 		<div
 			class="lg:col-span-2 lg:border-l lg:border-base-300 lg:pl-8 hidden lg:block"

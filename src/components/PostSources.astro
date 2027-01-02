@@ -1,0 +1,91 @@
+---
+import { ui } from "../lib/presentation.ts"
+import type { Lang } from "../lib/site.ts"
+
+export interface PostSource {
+	title: string
+	url: string
+	publisher?: string
+}
+
+interface Props {
+	sources: PostSource[]
+	citations?: Record<number, string[]>
+	lang?: Lang
+}
+
+const { sources, citations = {}, lang = "en" } = Astro.props
+const strings = ui(lang).post
+
+function hostOf(url: string): string {
+	try {
+		return new URL(url).hostname.replace(/^www\./, "")
+	} catch {
+		return url
+	}
+}
+---
+
+{sources.length > 0 && (
+	<section
+		id="sources"
+		aria-labelledby="sources-heading"
+		class="post-sources mt-10 border-t border-base-300 pt-8"
+	>
+		<h2
+			id="sources-heading"
+			class="text-xl font-medium tracking-tight text-base-content"
+		>
+			{strings.sources}
+		</h2>
+		<ol class="mt-4 flex flex-col gap-2.5">
+			{sources.map((source, index) => {
+				const number = index + 1
+				const backlinks = citations[number] ?? []
+				const meta = source.publisher?.trim() || hostOf(source.url)
+				return (
+					<li
+						id={`source-${number}`}
+						class="source-item flex items-baseline gap-3 border-l-2 border-transparent px-2 py-1 text-sm transition-colors"
+					>
+						<span class="shrink-0 font-mono text-xs text-primary">
+							[{number}]
+						</span>
+						<span class="min-w-0 flex-1 text-base-content/80">
+							<a
+								href={source.url}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="link link-hover link-primary underline-offset-2"
+							>
+								{source.title}
+							</a>
+							{meta && (
+								<span class="ml-1.5 font-mono text-xs text-base-content/50">
+									— {meta}
+								</span>
+							)}
+							{backlinks.length > 0 && (
+								<span class="ml-2 inline-flex flex-wrap gap-1.5 font-mono text-xs">
+									{backlinks.map((citeId, refIndex) => (
+										<a
+											href={`#${citeId}`}
+											class="text-base-content/50 no-underline transition-colors hover:text-primary"
+											aria-label={
+												backlinks.length > 1
+													? `${strings.backToCitation} (${refIndex + 1})`
+													: strings.backToCitation
+											}
+										>
+											↩{backlinks.length > 1 ? refIndex + 1 : ""}
+										</a>
+									))}
+								</span>
+							)}
+						</span>
+					</li>
+				)
+			})}
+		</ol>
+	</section>
+)}

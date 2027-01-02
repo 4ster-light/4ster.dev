@@ -141,4 +141,52 @@ describe("MarkdownRenderer", () => {
 		expect(html).toContain('<code class="shiki-inline">a &amp; b</code>')
 		expect(html).not.toContain('<a href="quickstart.md">')
 	})
+
+	it("pairs standalone images with following italic captions into semantic figures", async () => {
+		const html = await markdownRenderer.render(
+			`
+![Architecture diagram](/uploads/post/diagram.webp)
+
+*Caption with [a link](https://example.test) and \`code\`*
+
+![Uncaptioned image](/uploads/post/plain.webp)
+
+Regular paragraph afterwards.
+`,
+			{ figureCaptions: true }
+		)
+
+		expect(html).toContain("<figure><img")
+		expect(html).toContain('alt="Architecture diagram"')
+		expect(html).toContain(
+			'<figcaption>Caption with <a href="https://example.test">a link</a> and <code class="shiki-inline">code</code></figcaption></figure>'
+		)
+		expect(html).toContain('<p><img src="/uploads/post/plain.webp"')
+		expect(html).toContain("<p>Regular paragraph afterwards.</p>")
+	})
+
+	it("renders #source-N links as superscript citations and collects backlink IDs", async () => {
+		const { html, citations } = await markdownRenderer.renderDocument(
+			"MCP relies on OAuth [1](#source-1) and hardened defaults [2](#source-2), revisited here [1](#source-1). Regular [link](https://example.test).",
+			{
+				sourceCitations: true,
+				citationLabel: (n) => `Fuente ${n}`
+			}
+		)
+
+		expect(citations).toEqual({
+			1: ["cite-1-1", "cite-1-2"],
+			2: ["cite-2-1"]
+		})
+		expect(html).toContain(
+			'<sup class="source-ref"><a id="cite-1-1" href="#source-1" aria-label="Fuente 1">[1]</a></sup>'
+		)
+		expect(html).toContain(
+			'<sup class="source-ref"><a id="cite-2-1" href="#source-2" aria-label="Fuente 2">[2]</a></sup>'
+		)
+		expect(html).toContain(
+			'<sup class="source-ref"><a id="cite-1-2" href="#source-1" aria-label="Fuente 1">[1]</a></sup>'
+		)
+		expect(html).toContain('<a href="https://example.test">link</a>')
+	})
 })

@@ -48,13 +48,7 @@ const featured = FEATURED_REPOS
 			name: "✰λster✰",
 			url: site.baseUrl,
 			logo: `${site.baseUrl}/pfp.jpg`,
-			sameAs: [
-				site.github,
-				site.linkedin,
-				site.substack,
-				site.githubSponsors,
-				site.bio
-			]
+			sameAs: [site.github, site.linkedin, site.githubSponsors, site.bio]
 		}
 	]}
 >
@@ -248,19 +242,6 @@ const featured = FEATURED_REPOS
 					</li>
 				))}
 			</ol>
-
-			<p class="text-sm text-base-content/60">
-				You can find more posts (some not published here) on my{" "}
-				<a
-					href={site.substack}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="link link-hover link-primary"
-				>
-					Substack</a
-				>{" "}
-				publication.
-			</p>
 		</section>
 	</div>
 </BaseLayout>

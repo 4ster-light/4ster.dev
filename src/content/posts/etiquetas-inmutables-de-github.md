@@ -9,6 +9,19 @@ tags:
   - github
   - problema
   - experiencia-de-desarrollador
+sources:
+  - title: About immutable releases
+    url: https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases
+    publisher: GitHub Docs
+  - title: Immutable releases are now generally available
+    url: https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/
+    publisher: GitHub Changelog
+  - title: 'semantic-release/semantic-release #4147'
+    url: https://github.com/semantic-release/semantic-release/issues/4147
+    publisher: GitHub
+  - title: Debate sobre las releases inmutables de GitHub
+    url: https://news.ycombinator.com/item?id=45772064
+    publisher: Hacker News
 is-preview: false
 ---
 Hay una función en GitHub diseñada para protegerte. En cambio, te castiga, **de forma permanente** y sin posibilidad de apelación. Se llama **Immutable Releases** (versiones inmutables), y si estás leyendo esto porque ahora mismo estás bloqueado fuera de una etiqueta de tu propio repositorio, bienvenido al club. Toma asiento. No vas a recuperar esa etiqueta.
@@ -51,13 +64,13 @@ El mensaje de error *miente descaradamente* al señalar reglas que no existen y 
 
 ## La causa real: una función que GitHub enterró en la letra pequeña
 
-GitHub lanzó **Immutable Releases** como función disponible de forma general en octubre de 2025. La propuesta es razonable: una vez que una release se publica y se marca como inmutable, su etiqueta y sus recursos no pueden sustituirse a escondidas. Es una preocupación real de seguridad de la cadena de suministro y es genial que se hayan tomado la molestia de aportar una contramedida.
+GitHub lanzó **Immutable Releases** como función disponible de forma general en octubre de 2025 [2](#source-2). La propuesta es razonable: una vez que una release se publica y se marca como inmutable, su etiqueta y sus recursos no pueden sustituirse a escondidas. Es una preocupación real de seguridad de la cadena de suministro y es genial que se hayan tomado la molestia de aportar una contramedida.
 
-Pero enterrada en la [documentación](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) hay esta frase:
+Pero enterrada en la [documentación](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) [1](#source-1) hay esta frase:
 
 > *Si eliminas la release inmutable, puedes eliminar la etiqueta, pero no puedes reutilizar el mismo nombre de etiqueta.*
 
-Y [esta otra](https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/):
+Y [esta otra](https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/) [2](#source-2):
 
 > *Desactivar la inmutabilidad no afecta a las releases creadas mientras estaba activada: siguen siendo inmutables.*
 
@@ -92,13 +105,9 @@ Ninguna de estas existe. ***GitHub envió el candado y olvidó enviar la llave**
 
 ## La comunidad se ha dado cuenta
 
-El proyecto `semantic-release` se topó con este mismo muro en 2026: su herramienta de publicación automatizada seguía intentando empujar una etiqueta que había sido usada por una release inmutable, creando un bucle irrecuperable. No es un caso aislado. Cualquier pipeline de CI/CD que cree releases y luego las limpie acabará cayendo en esta trampa.
+El proyecto `semantic-release` se topó con este mismo muro en 2026 [3](#source-3): su herramienta de publicación automatizada seguía intentando empujar una etiqueta que había sido usada por una release inmutable, creando un bucle irrecuperable. No es un caso aislado. Cualquier pipeline de CI/CD que cree releases y luego las limpie acabará cayendo en esta trampa.
 
-> [https://github.com/semantic-release/semantic-release/issues/4147](https://github.com/semantic-release/semantic-release/issues/4147)
-
-El debate de la comunidad en los propios foros de GitHub confirma que incluso a quienes *les gustan* las releases inmutables les parece desconcertante la falta de una vía de recuperación.
-
-> [https://news.ycombinator.com/item?id=45772064](https://news.ycombinator.com/item?id=45772064)
+El debate de la comunidad confirma que incluso a quienes *les gustan* las releases inmutables les parece desconcertante la falta de una vía de recuperación [4](#source-4).
 
 ---
 

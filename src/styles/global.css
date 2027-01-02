@@ -367,6 +367,29 @@ p a {
 		@apply rounded-none border border-base-300;
 	}
 
+	figure {
+		@apply my-6 flex flex-col items-center;
+	}
+
+	figure img,
+	figure video {
+		@apply my-0;
+	}
+
+	figcaption {
+		@apply mt-2.5 max-w-prose text-center text-sm italic text-base-content/70;
+		text-wrap: balance;
+	}
+
+	sup.source-ref {
+		@apply ml-0.5 font-mono text-[0.72em] leading-none;
+	}
+
+	sup.source-ref a {
+		@apply no-underline hover:underline;
+		scroll-margin-top: 6rem;
+	}
+
 	&.project-readme {
 		img {
 			@apply inline-block align-middle;
@@ -453,6 +476,15 @@ p a {
 	ol {
 		@apply pl-4 sm:pl-6;
 	}
+}
+
+.post-sources .source-item {
+	scroll-margin-top: 6rem;
+}
+
+.post-sources .source-item:target {
+	border-left-color: var(--color-primary);
+	background: color-mix(in oklab, var(--color-primary) 10%, transparent);
 }
 
 /* Theme toggle icons: show the sun in dark mode and the moon in light mode. */
