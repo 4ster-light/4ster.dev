@@ -16,9 +16,10 @@ for (const [path, module] of Object.entries(uploads)) {
 	if (module.default) uploadAssets.set(key, module.default)
 }
 
-// The prose column is capped at max-w-4xl (with a sidebar), so there is no
-// point generating variants wider than this.
-const MAX_IMAGE_WIDTH = 1024
+// Screenshots and diagrams in the prose column need enough pixel density for
+// small UI and monospace text on both 1x and HiDPI displays.
+const MAX_IMAGE_WIDTH = 1600
+const IMAGE_WIDTHS = [1280, 1600]
 const IMAGE_SIZES = "(min-width: 1024px) 600px, 100vw"
 
 function escapeAttribute(value: string): string {
@@ -69,14 +70,20 @@ async function renderOptimizedImage(
 		return renderOriginalImage(meta, token, priority)
 	}
 
+	const targetWidth = Math.min(meta.width, MAX_IMAGE_WIDTH)
+	const widths = [
+		...IMAGE_WIDTHS.filter((width) => width < targetWidth),
+		targetWidth
+	]
 	const image = await getImage({
 		src: meta,
 		alt: token.text,
-		width: Math.min(meta.width, MAX_IMAGE_WIDTH),
+		width: targetWidth,
+		widths,
 		layout: "constrained",
 		sizes: IMAGE_SIZES,
 		format: "webp",
-		quality: 80,
+		quality: 90,
 		priority
 	})
 
